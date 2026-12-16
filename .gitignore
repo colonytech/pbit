@@ -1,0 +1,4 @@
+bin/pbit
+*.o
+*.tmp
+.DS_Store

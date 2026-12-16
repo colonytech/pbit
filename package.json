@@ -1,0 +1,30 @@
+{
+  "name": "@colonytech/pbit",
+  "version": "1.0.0",
+  "description": "Arbitrary-petabit softerspace manifold (0 B base array, Skilling 3D Hilbert + Zeckendorf + N3a trits + Pass H + IMP-9) in freestanding C11 and 0-import WASM.",
+  "type": "module",
+  "license": "Apache-2.0",
+  "bin": {
+    "pbit": "./bin/pbit.mjs"
+  },
+  "files": [
+    "bin/pbit.mjs",
+    "wasm/pbit.wasm",
+    "src/pbit_core.c",
+    "Makefile",
+    "install.sh",
+    "README.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "test": "node bin/pbit.mjs verify --pbits 1000 --wasm && node bin/pbit.mjs write 999999999999999 0x51a70123cafebabe --pbits 1000 --bank 777",
+    "bench": "node bin/pbit.mjs bench --pbits 1000 --ops 500000 --wasm"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/colonytech/pbit.git"
+  }
+}
