@@ -1,3 +1,9 @@
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/mark-dark.svg">
+  <source media="(prefers-color-scheme: light)" srcset="assets/mark.svg">
+  <img alt="pbit" src="assets/mark.svg" width="112">
+</picture>
+
 # pbit
 
 **Arbitrary-petabit `softerspace` manifold in `237 KB` of resident RAM (`0 B` base array, freestanding C11 + `11 KB` zero-import `wasm32-simd128`).**
