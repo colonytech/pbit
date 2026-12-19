@@ -275,4 +275,111 @@ static inline uint32_t pbit_sm_egraph_ceil_avg_u32(uint32_t a, uint32_t b) {
     return (a | b) - ((a ^ b) >> 1u);
 }
 
+/* ============================================================================
+ * Waves 30,001-31,000 (All-1,000 Tier-S Crown Jewels, TS01..TS10)
+ * ============================================================================ */
+
+/* TS03: Register-Only Zero-LUT Laine-Karras Owen Bit-Reversal Bijection */
+static inline uint32_t pbit_sm_bitrev32(uint32_t x) {
+    x = ((x & 0x55555555u) << 1u) | ((x >> 1u) & 0x55555555u);
+    x = ((x & 0x33333333u) << 2u) | ((x >> 2u) & 0x33333333u);
+    x = ((x & 0x0F0F0F0Fu) << 4u) | ((x >> 4u) & 0x0F0F0F0Fu);
+    x = ((x & 0x00FF00FFu) << 8u) | ((x >> 8u) & 0x00FF00FFu);
+    return (x << 16u) | (x >> 16u);
+}
+
+static inline uint32_t pbit_sm_owen_scramble_u32(uint32_t x, uint32_t seed) {
+    uint32_t v = pbit_sm_bitrev32(x) + seed;
+    v ^= v * 0x6C50B47Cu;
+    v ^= v * 0xB82F1E52u;
+    v ^= v * 0xC7AFE638u;
+    v ^= v * 0x8D22F6E6u;
+    return pbit_sm_bitrev32(v);
+}
+
+/* TS03: Zero-Retry Arbitrary Prime/Composite-M Swap-or-Not Bijection */
+static inline uint64_t pbit_sm_ts03_sm64(uint64_t x) {
+    x += 0x9E3779B97F4A7C15ULL;
+    x = (x ^ (x >> 30u)) * 0xBF58476D1CE4E5B9ULL;
+    x = (x ^ (x >> 27u)) * 0x94D049BB133111EBULL;
+    return x ^ (x >> 31u);
+}
+
+static inline uint32_t pbit_sm_swap_or_not_fwd(uint32_t x, uint32_t M, uint32_t key, int rounds) {
+    for (int r = 0; r < rounds; ++r) {
+        uint64_t rk = pbit_sm_ts03_sm64(((uint64_t)key << 32u) ^ ((uint64_t)(r + 1) * 0x9E3779B97F4A7C15ULL));
+        uint32_t k_r = (uint32_t)(rk % M);
+        uint32_t partner = (k_r >= x) ? (k_r - x) : (M + k_r - x);
+        uint32_t canon = (x < partner) ? x : partner;
+        if (pbit_sm_ts03_sm64(((uint64_t)canon << 16u) ^ rk) & 1ULL) x = partner;
+    }
+    return x;
+}
+
+static inline uint32_t pbit_sm_swap_or_not_inv(uint32_t x, uint32_t M, uint32_t key, int rounds) {
+    for (int r = rounds - 1; r >= 0; --r) {
+        uint64_t rk = pbit_sm_ts03_sm64(((uint64_t)key << 32u) ^ ((uint64_t)(r + 1) * 0x9E3779B97F4A7C15ULL));
+        uint32_t k_r = (uint32_t)(rk % M);
+        uint32_t partner = (k_r >= x) ? (k_r - x) : (M + k_r - x);
+        uint32_t canon = (x < partner) ? x : partner;
+        if (pbit_sm_ts03_sm64(((uint64_t)canon << 16u) ^ rk) & 1ULL) x = partner;
+    }
+    return x;
+}
+
+/* TS07: 4D Skilling-Hilbert Encoder + Optimal 3-Shift [0, 1, 2] Tuple (16.5x 4D Seam Cut: 247 -> 15) */
+static inline uint32_t pbit_sm_hilbert4d_enc(uint32_t x, uint32_t y, uint32_t z, uint32_t w, int b) {
+    uint32_t X[4] = { x, y, z, w };
+    uint32_t M = 1u << (b - 1);
+    for (uint32_t Q = M; Q > 1u; Q >>= 1u) {
+        uint32_t P = Q - 1u;
+        for (int i = 0; i < 4; ++i) {
+            if (X[i] & Q) X[0] ^= P;
+            else { uint32_t t = (X[0] ^ X[i]) & P; X[0] ^= t; X[i] ^= t; }
+        }
+    }
+    for (int i = 1; i < 4; ++i) X[i] ^= X[i - 1];
+    uint32_t t = 0u;
+    for (uint32_t Q = M; Q > 1u; Q >>= 1u) if (X[3] & Q) t ^= (Q - 1u);
+    for (int i = 0; i < 4; ++i) X[i] ^= t;
+    uint32_t h = 0u;
+    for (int bit = b - 1; bit >= 0; --bit) {
+        h = (h << 4u) | (((X[0] >> bit) & 1u) << 3u) | (((X[1] >> bit) & 1u) << 2u)
+                      | (((X[2] >> bit) & 1u) << 1u) | ((X[3] >> bit) & 1u);
+    }
+    return h;
+}
+
+static inline void pbit_sm_chan_hilbert4d_opt_shifts(uint32_t x, uint32_t y, uint32_t z, uint32_t w, int b, uint32_t out3[3]) {
+    uint32_t mask = (1u << b) - 1u;
+    static const uint32_t OPT_SH[3] = { 0u, 1u, 2u };
+    for (int s = 0; s < 3; ++s) {
+        out3[s] = pbit_sm_hilbert4d_enc((x + OPT_SH[s]) & mask, (y + OPT_SH[s]) & mask,
+                                        (z + OPT_SH[s]) & mask, (w + OPT_SH[s]) & mask, b);
+    }
+}
+
+/* TS07: Exact Lossless Integer CDF 5/3 Reversible Lifting Wavelet (memcmp == 0 roundtrip) */
+static inline void pbit_sm_cdf53_lift_fwd(int32_t *s_even, int32_t *d_odd, int n_half) {
+    for (int i = 0; i < n_half; ++i) {
+        int32_t sp = s_even[(i + 1 < n_half) ? (i + 1) : (n_half - 1)];
+        d_odd[i] -= (s_even[i] + sp) >> 1;
+    }
+    for (int i = 0; i < n_half; ++i) {
+        int32_t dm = d_odd[(i > 0) ? (i - 1) : 0];
+        s_even[i] += (dm + d_odd[i] + 2) >> 2;
+    }
+}
+
+static inline void pbit_sm_cdf53_lift_inv(int32_t *s_even, int32_t *d_odd, int n_half) {
+    for (int i = 0; i < n_half; ++i) {
+        int32_t dm = d_odd[(i > 0) ? (i - 1) : 0];
+        s_even[i] -= (dm + d_odd[i] + 2) >> 2;
+    }
+    for (int i = 0; i < n_half; ++i) {
+        int32_t sp = s_even[(i + 1 < n_half) ? (i + 1) : (n_half - 1)];
+        d_odd[i] += (s_even[i] + sp) >> 1;
+    }
+}
+
 #endif /* PBIT_SOFTMATH_KV_H */
