@@ -98,4 +98,56 @@ static inline uint64_t pbit_sm_swar8x8_avg_floor(uint64_t a, uint64_t b) {
     return (a & b) + (((a ^ b) & 0xFEFEFEFEFEFEFEFEULL) >> 1u);
 }
 
+/* C02 (Waves 2936-2985): Zero-LUT 64-Bit Broadword Select (0 PDEP) */
+static inline uint32_t pbit_sm_select64_zerolut(uint64_t x, uint32_t k) {
+    uint32_t pos = 0u;
+    uint32_t c = (uint32_t)__builtin_popcountll(x & 0xFFFFFFFFULL);
+    if (k >= c) { k -= c; x >>= 32; pos += 32u; }
+    c = (uint32_t)__builtin_popcountll(x & 0xFFFFULL);
+    if (k >= c) { k -= c; x >>= 16; pos += 16u; }
+    c = (uint32_t)__builtin_popcountll(x & 0xFFULL);
+    if (k >= c) { k -= c; x >>= 8; pos += 8u; }
+    c = (uint32_t)__builtin_popcountll(x & 0xFULL);
+    if (k >= c) { k -= c; x >>= 4; pos += 4u; }
+    c = (uint32_t)__builtin_popcountll(x & 0x3ULL);
+    if (k >= c) { k -= c; x >>= 2; pos += 2u; }
+    if (k >= (uint32_t)(x & 1ULL)) pos += 1u;
+    return pos;
+}
+
+/* G04 (Waves 2786-2835): Exact Reversible Integer Delta Lifting (memcmp == 0) */
+static inline void pbit_sm_lift_fwd(int32_t f0, int32_t f1, int32_t *lo, int32_t *hi) {
+    int32_t h = f1 - f0;
+    *hi = h;
+    *lo = f0 + (h >> 1);
+}
+static inline void pbit_sm_lift_inv(int32_t lo, int32_t hi, int32_t *f0, int32_t *f1) {
+    int32_t r0 = lo - (hi >> 1);
+    *f0 = r0;
+    *f1 = r0 + hi;
+}
+
+/* Z01 (Waves 5886-5935): Zero-LUT SECDED Hamming(72,64) Parity Byte */
+static inline uint8_t pbit_sm_secded72_64_par(uint64_t data) {
+    uint8_t syn = 0u;
+    int pos = 1;
+    for (int bit = 0; bit < 64; ++bit) {
+        while ((pos & (pos - 1)) == 0) pos++;
+        if ((data >> bit) & 1ULL) syn ^= (uint8_t)pos;
+        pos++;
+    }
+    uint8_t p_all = (uint8_t)((__builtin_popcountll(data) + __builtin_popcount(syn)) & 1);
+    return (uint8_t)((syn & 0x7Fu) | (p_all << 7));
+}
+
+/* Z02 (Waves 5936-5985): Linear Incremental CRC-32C (CRC(A^B) == CRC(A) ^ CRC(B)) */
+static inline uint32_t pbit_sm_crc32c_linear(uint64_t v) {
+    uint32_t crc = 0u;
+    for (int i = 0; i < 64; ++i) {
+        uint32_t b = (uint32_t)((v >> i) & 1ULL) ^ (crc & 1u);
+        crc = (crc >> 1) ^ (b ? 0x82F63B78u : 0u);
+    }
+    return crc;
+}
+
 #endif /* PBIT_SOFTMATH_KV_H */
