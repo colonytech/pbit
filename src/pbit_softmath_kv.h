@@ -82,4 +82,20 @@ static inline uint32_t pbit_sm_swar_avg_floor(uint32_t a, uint32_t b) {
     return (a & b) + ((a ^ b) >> 1u);
 }
 
+/* D04 (Wave 215): Elias-Gamma bit-length for sparse index coding */
+static inline uint32_t pbit_sm_elias_gamma_len(uint32_t n) {
+    if (n == 0u) return 1u;
+    uint32_t k = 31u - (uint32_t)__builtin_clz(n);
+    return 2u * k + 1u;
+}
+
+/* D19 (Waves 588-590): Granlund-Montgomery div3 & 8x8-bit SWAR bytewise avg */
+static inline uint32_t pbit_sm_div3_u32(uint32_t n) {
+    return (uint32_t)(((uint64_t)n * 0xAAAAAAABULL) >> 33u);
+}
+
+static inline uint64_t pbit_sm_swar8x8_avg_floor(uint64_t a, uint64_t b) {
+    return (a & b) + (((a ^ b) & 0xFEFEFEFEFEFEFEFEULL) >> 1u);
+}
+
 #endif /* PBIT_SOFTMATH_KV_H */
