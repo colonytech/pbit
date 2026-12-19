@@ -186,4 +186,39 @@ static inline float pbit_sm_soft_threshold(float x, float lam) {
     return 0.0f;
 }
 
+/* SC41A (Waves 12601-12900): Bit-Exact Reversible Integer KV Block Coupling */
+static inline void pbit_sm_rev_couple_q16(int32_t *a, int32_t *b, int32_t layer_id, int reverse) {
+    if (!reverse) {
+        *a += (((*b) * (layer_id + 3)) >> 7) ^ (layer_id * 17);
+        *b += (((*a) * (layer_id + 5)) >> 7) ^ (layer_id * 29);
+    } else {
+        *b -= (((*a) * (layer_id + 5)) >> 7) ^ (layer_id * 29);
+        *a -= (((*b) * (layer_id + 3)) >> 7) ^ (layer_id * 17);
+    }
+}
+
+/* SC47B (Waves 14401-14700): DeltaNet 2x2 Rank-1 Associative KV State Update */
+static inline void pbit_sm_deltanet_rank1_2d(
+    float S[4], float k0, float k1, float v0, float v1, float beta
+) {
+    float sk0 = S[0] * k0 + S[1] * k1;
+    float sk1 = S[2] * k0 + S[3] * k1;
+    float e0 = beta * (v0 - sk0);
+    float e1 = beta * (v1 - sk1);
+    S[0] += e0 * k0; S[1] += e0 * k1;
+    S[2] += e1 * k0; S[3] += e1 * k1;
+}
+
+/* SC51A (Waves 16001-16500): Speculative KV Prefetch Acceptance Probability */
+static inline float pbit_sm_spec_accept_prob(float p_target, float q_draft) {
+    if (q_draft <= 0.0f) return (p_target > 0.0f) ? 1.0f : 0.0f;
+    float r = p_target / q_draft;
+    return (r < 1.0f) ? r : 1.0f;
+}
+
+/* SC55B (Waves 18001-18500): Zero-Escalation KV ACL Bitmask Shield */
+static inline uint32_t pbit_sm_perm_shield(uint32_t parent_mask, uint32_t requested_mask) {
+    return parent_mask & requested_mask;
+}
+
 #endif /* PBIT_SOFTMATH_KV_H */
