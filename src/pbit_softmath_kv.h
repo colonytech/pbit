@@ -150,4 +150,40 @@ static inline uint32_t pbit_sm_crc32c_linear(uint64_t v) {
     return crc;
 }
 
+/* J01 (Waves 7136-7185): Exact Integer orient2d Determinant Sign Predicate */
+static inline int64_t pbit_sm_orient2d_i64(
+    int64_t ax, int64_t ay, int64_t bx, int64_t by, int64_t cx, int64_t cy
+) {
+    return (bx - ax) * (cy - ay) - (by - ay) * (cx - ax);
+}
+
+/* C08 (Waves 7986-8035): Arikan Polar Bhattacharyya Split (Z- + Z+ == 2*Z) */
+static inline void pbit_sm_polar_split(float z, float *z_minus, float *z_plus) {
+    float z2 = z * z;
+    if (z_minus) *z_minus = 2.0f * z - z2;
+    if (z_plus)  *z_plus  = z2;
+}
+
+/* P20 (Waves 8586-8635): Branchless Carry-Save Adder Step (a + b == sum + carry) */
+static inline void pbit_sm_csa_u32(uint32_t a, uint32_t b, uint32_t *sum_bits, uint32_t *carry_bits) {
+    if (sum_bits)   *sum_bits   = a ^ b;
+    if (carry_bits) *carry_bits = (a & b) << 1u;
+}
+
+/* G07 (Waves 8936-8985): Neumaier O(u) Compensated Summation Step (0 FMA) */
+static inline void pbit_sm_neumaier_add(double *sum, double *comp, double x) {
+    double s = *sum;
+    double t = s + x;
+    if ((s >= 0.0 ? s : -s) >= (x >= 0.0 ? x : -x)) *comp += (s - t) + x;
+    else *comp += (x - t) + s;
+    *sum = t;
+}
+
+/* SC30C (Waves 9421-9705): Proximal L1 Soft-Thresholding Operator (N3a Sparsity) */
+static inline float pbit_sm_soft_threshold(float x, float lam) {
+    if (x > lam)  return x - lam;
+    if (x < -lam) return x + lam;
+    return 0.0f;
+}
+
 #endif /* PBIT_SOFTMATH_KV_H */
