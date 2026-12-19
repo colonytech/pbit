@@ -62,4 +62,24 @@ static inline int32_t pbit_sm_branchless_abs(int32_t x) {
     return (x ^ m) - m;
 }
 
+/* Wave 101: Tribonacci Generalized Zeckendorf (no 3 consecutive 1-bits!) */
+static inline uint32_t pbit_sm_tribonacci_encode(uint32_t n) {
+    static const uint32_t TRIB[15] = {1,2,4,7,13,24,44,81,149,274,504,927,1705,3136,5768};
+    uint32_t code = 0u;
+    for (int k = 14; k >= 0; --k) if (n >= TRIB[k]) { n -= TRIB[k]; code |= (1u << k); }
+    return code;
+}
+
+static inline uint32_t pbit_sm_tribonacci_decode(uint32_t code) {
+    static const uint32_t TRIB[15] = {1,2,4,7,13,24,44,81,149,274,504,927,1705,3136,5768};
+    uint32_t n = 0u;
+    for (int k = 0; k < 15; ++k) if (code & (1u << k)) n += TRIB[k];
+    return n;
+}
+
+/* Wave 126: Overflow-free SWAR floor average */
+static inline uint32_t pbit_sm_swar_avg_floor(uint32_t a, uint32_t b) {
+    return (a & b) + ((a ^ b) >> 1u);
+}
+
 #endif /* PBIT_SOFTMATH_KV_H */
