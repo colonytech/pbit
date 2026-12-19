@@ -382,4 +382,56 @@ static inline void pbit_sm_cdf53_lift_inv(int32_t *s_even, int32_t *d_odd, int n
     }
 }
 
+/* ============================================================================
+ * Waves 31,001-32,000 (SS-Tier 124 Global Pareto-Apex, SS01..SS10)
+ * ============================================================================ */
+
+/* SS07: Zero-LUT AES-Polynomial GF(2^8) Multiply (for Reed-Solomon Shard ECC) */
+static inline uint8_t pbit_sm_gf256_mul(uint8_t a, uint8_t b) {
+    uint8_t p = 0u;
+    for (int i = 0; i < 8; ++i) {
+        if (b & 1u) p ^= a;
+        uint8_t hi = a & 0x80u;
+        a = (uint8_t)(a << 1u);
+        if (hi) a ^= 0x1Bu;
+        b = (uint8_t)(b >> 1u);
+    }
+    return p;
+}
+
+/* SS08: Zero-LUT Shift-Resilient FastCDC Gear Rolling Hash Step (for 1T Shard Deduplication) */
+static inline uint64_t pbit_sm_fastcdc_gear_step(uint64_t fp, uint8_t byte_val) {
+    return (fp << 1u) + pbit_sm_ts03_sm64((uint64_t)byte_val + 1ULL);
+}
+
+/* SS09: Error-Free Dekker-Veltkamp TwoProd WITHOUT FMA + Granlund div5/div10 */
+static inline void pbit_sm_dekker_twoprod_nofma(double a, double b, double *p_out, double *e_out) {
+    volatile double p = a * b;
+    volatile double ca = 134217729.0 * a;
+    volatile double ba = ca - a;
+    double ahi = ca - ba, alo = a - ahi;
+    volatile double cb = 134217729.0 * b;
+    volatile double bb = cb - b;
+    double bhi = cb - bb, blo = b - bhi;
+    volatile double err1 = p - (ahi * bhi);
+    volatile double err2 = err1 - (alo * bhi);
+    volatile double err3 = err2 - (ahi * blo);
+    *p_out = p;
+    *e_out = (alo * blo) - err3;
+}
+
+static inline uint32_t pbit_sm_div5_u32(uint32_t x) {
+    return (uint32_t)(((uint64_t)x * 0xCCCCCCCDULL) >> 34u);
+}
+
+static inline uint32_t pbit_sm_div10_u32(uint32_t x) {
+    return (uint32_t)(((uint64_t)x * 0xCCCCCCCDULL) >> 35u);
+}
+
+/* SS10: Carry-Save (3:2) Wallace Exact Adder Reduction */
+static inline void pbit_sm_csa32(uint32_t a, uint32_t b, uint32_t c, uint32_t *sum_out, uint32_t *carry_out) {
+    *sum_out = a ^ b ^ c;
+    *carry_out = ((a & b) | (b & c) | (c & a)) << 1u;
+}
+
 #endif /* PBIT_SOFTMATH_KV_H */
