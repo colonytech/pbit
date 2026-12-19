@@ -434,4 +434,42 @@ static inline void pbit_sm_csa32(uint32_t a, uint32_t b, uint32_t c, uint32_t *s
     *carry_out = ((a & b) | (b & c) | (c & a)) << 1u;
 }
 
+/* ============================================================================
+ * Waves 32,001-33,500 (SSS-Tier & SSS-500 GPU Discoveries)
+ * ============================================================================ */
+
+/* SSS-F06: GPU-Discovered Overcomplete 64x128b (16 B) Binary Frame (coherence 32/128 = 0.2500) */
+static inline void pbit_sm_etf64_128b_frame(uint64_t lo_out[64], uint64_t hi_out[64]) {
+    uint64_t rng = 0x4C4C26A1A61CB678ULL;
+    for (int i = 0; i < 64; ++i) {
+        rng = pbit_sm_ts03_sm64(rng); lo_out[i] = rng;
+        rng = pbit_sm_ts03_sm64(rng); hi_out[i] = rng;
+    }
+}
+
+/* SSS-F09: Zero-Retry 4-Round Factored-Feistel Bijection Over 4064x8064 = 32,772,096 */
+static inline uint32_t pbit_sm_feistel_32m_fwd(uint32_t idx) {
+    const uint32_t A = 4064u, B = 8064u;
+    uint32_t l = idx / B, r = idx % B;
+    for (int rd = 0; rd < 4; ++rd) {
+        uint32_t f = (uint32_t)(pbit_sm_ts03_sm64((uint64_t)r ^ ((uint64_t)(rd + 1) * 0x9E3779B9ULL)) % A);
+        l = (l + f) % A;
+        uint32_t g = (uint32_t)(pbit_sm_ts03_sm64((uint64_t)l ^ ((uint64_t)(rd + 11) * 0xBF58476DULL)) % B);
+        r = (r + g) % B;
+    }
+    return l * B + r;
+}
+
+static inline uint32_t pbit_sm_feistel_32m_inv(uint32_t idx) {
+    const uint32_t A = 4064u, B = 8064u;
+    uint32_t l = idx / B, r = idx % B;
+    for (int rd = 3; rd >= 0; --rd) {
+        uint32_t g = (uint32_t)(pbit_sm_ts03_sm64((uint64_t)l ^ ((uint64_t)(rd + 11) * 0xBF58476DULL)) % B);
+        r = (r + B - g) % B;
+        uint32_t f = (uint32_t)(pbit_sm_ts03_sm64((uint64_t)r ^ ((uint64_t)(rd + 1) * 0x9E3779B9ULL)) % A);
+        l = (l + A - f) % A;
+    }
+    return l * B + r;
+}
+
 #endif /* PBIT_SOFTMATH_KV_H */
