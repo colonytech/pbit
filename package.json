@@ -8,7 +8,9 @@
     "pbit": "./bin/pbit.mjs"
   },
   "files": [
+    "architecture-lock.json",
     "bin/pbit.mjs",
+    "proofs/lean",
     "wasm/pbit.wasm",
     "src/pbit_core.c",
     "Makefile",
@@ -25,6 +27,6 @@
   },
   "repository": {
     "type": "git",
-    "url": "https://github.com/colonytech/pbit.git"
+    "url": "https://git.colony.technology/pbit.git"
   }
 }

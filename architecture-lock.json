@@ -1,0 +1,55 @@
+{
+  "schema": "colony.architecture_lock.v1",
+  "repo": "colonytech/pbit",
+  "enforce_cavity_confinement": true,
+  "enforce_affirmative_language": true,
+  "lean_spec": {
+    "require_lean_first": true,
+    "toolchain": "leanprover/lean4:v4.35.0",
+    "root": "proofs/lean",
+    "required_files": [
+      "reverse_uno.lean",
+      "jolt_spec.lean",
+      "cavity_core.lean",
+      "pbit_merkle_spec.lean"
+    ],
+    "required_theorems": [
+      "capped_impl_violates_full_domain",
+      "fallback_runtime_violates_strip_ablation",
+      "pass_h_involution_exact",
+      "imp9_single_bit_tamper_refused",
+      "list_tail_undo_not_injective",
+      "overwrite_store_not_injective",
+      "decoupled_generation_breaks_confinement",
+      "pbit_vault_within_merkle_arity",
+      "pbit_resident_slab_exact",
+      "canon_order_swap_comm",
+      "bank_merkle_rejects_arity_overflow",
+      "bank_merkle_swap_deterministic",
+      "bank_merkle_tamper_changes_root",
+      "pbit_cavity_write_rewind_preserves_merkle"
+    ],
+    "allowed_axioms": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ]
+  },
+  "min_zero_import_wasm": 1,
+  "mandatory_native_symbols": [
+    "pbit_hilbert48_encode",
+    "pbit_hilbert48_decode",
+    "pbit_init",
+    "pbit_resident_slab_bytes",
+    "pbit_write",
+    "pbit_rewind",
+    "pbit_probe",
+    "pbit_bench_probes",
+    "pbit_bank_merkle_root",
+    "pbit_selftest"
+  ],
+  "forbidden_patterns": [
+    "\\bforce(?:Js)?Fallback\\b",
+    "\\bnew\\s+(?:CompressionStream|DecompressionStream)\\s*\\("
+  ]
+}

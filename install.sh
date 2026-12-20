@@ -1,7 +1,7 @@
 #!/bin/sh
 set -eu
 
-REPO_URL="${PBIT_REPO:-https://github.com/colonytech/pbit.git}"
+REPO_URL="${PBIT_REPO:-https://git.colony.technology/pbit.git}"
 INSTALL_DIR="${PBIT_DIR:-$HOME/.local/share/pbit}"
 BIN_DIR="${PBIT_BIN_DIR:-$HOME/.local/bin}"
 

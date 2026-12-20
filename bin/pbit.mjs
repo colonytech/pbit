@@ -6,7 +6,7 @@
  * zero-import `wasm/pbit.wasm` (`11 KB`, bit-exact parity across `-O0`, `-O3`, and WASM).
  *
  * Usage:
- *   npx github:colonytech/pbit [verify|probe|write|bench|init] [--pbits N] [--bank B] [--ops K] [--wasm]
+ *   pbit [verify|probe|write|merkle|bench|init] [--pbits N] [--bank B] [--ops K] [--wasm]
  */
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";
@@ -125,6 +125,13 @@ function readProbeResult(mem, ptr) {
   };
 }
 
+function readHex32(mem, ptr) {
+  const bytes = new Uint8Array(mem.buffer, ptr, 32);
+  let out = "";
+  for (let i = 0; i < 32; i++) out += bytes[i].toString(16).padStart(2, "0");
+  return out;
+}
+
 function hasNative() {
   try {
     fs.accessSync(NATIVE_BIN, fs.constants.X_OK);
@@ -141,6 +148,7 @@ usage:
   pbit verify [--pbits N] [--wasm] [--json]
   pbit probe <coord> [--pbits N] [--bank B] [--wasm] [--json]
   pbit write <coord> [hex_u64] [--pbits N] [--bank B] [--json]
+  pbit merkle [--pbits N] [--bank B] [--wasm] [--json]
   pbit bench [--pbits N] [--ops K] [--wasm] [--json]
   pbit init [--pbits N] [--json]
 
@@ -157,10 +165,11 @@ function main() {
     return;
   }
 
-  const useNative = !opts.forceWasm && hasNative() && ["verify", "probe", "bench"].includes(opts.cmd);
+  const useNative = !opts.forceWasm && hasNative() && ["verify", "probe", "merkle", "bench"].includes(opts.cmd);
   if (useNative) {
     const cli = [opts.cmd, "--pbits", opts.pbits.toString()];
     if (opts.cmd === "probe") cli.push("--bank", opts.bank.toString(), opts.coord.toString());
+    if (opts.cmd === "merkle") cli.push("--bank", opts.bank.toString());
     if (opts.cmd === "bench") cli.push("--ops", String(opts.ops));
     const raw = execFileSync(NATIVE_BIN, cli, { encoding: "utf8" }).trim();
     if (opts.jsonOut) {
@@ -214,28 +223,66 @@ function main() {
     return;
   }
 
+  if (opts.cmd === "merkle") {
+    ex.pbit_init(opts.pbits, 0x51a701239e3779b9n);
+    const b = opts.bank % opts.pbits;
+    const rootPtr = ex.pbit_merkle_root_buf();
+    const active = ex.pbit_bank_merkle_root(b, rootPtr);
+    if (active < 0) throw new Error(`pbit_bank_merkle_root failed rc=${active}`);
+    const out = {
+      schema: "gg.domain-merkle-root.v1",
+      domain: "pbit",
+      bank: b.toString(),
+      active_coords: active,
+      root_sha256: readHex32(ex.memory, rootPtr),
+      resident_slab_bytes: ex.pbit_resident_slab_bytes(),
+      base_array_bytes: 0,
+      runtime: "wasm32-simd128 (0 imports)",
+    };
+    console.log(opts.jsonOut ? JSON.stringify(out) : JSON.stringify(out, null, 2));
+    return;
+  }
+
   if (opts.cmd === "write") {
     ex.pbit_init(opts.pbits, 0x51a701239e3779b9n);
+    const rootPtr = ex.pbit_merkle_root_buf();
+    const beforeRootRc = ex.pbit_bank_merkle_root(opts.bank, rootPtr);
+    if (beforeRootRc < 0) throw new Error(`pbit_bank_merkle_root failed rc=${beforeRootRc}`);
+    const merkleBefore = readHex32(ex.memory, rootPtr);
     const beforePtr = ex.pbit_probe(opts.bank, opts.coord);
     const before = readProbeResult(ex.memory, beforePtr);
     const rc = ex.pbit_write(opts.bank, opts.coord, opts.value, 2);
     if (rc !== 0) throw new Error(`pbit_write failed rc=${rc}`);
+    const afterRootRc = ex.pbit_bank_merkle_root(opts.bank, rootPtr);
+    if (afterRootRc !== 1) throw new Error(`pbit_bank_merkle_root expected 1 active coord, got ${afterRootRc}`);
+    const merkleAfterWrite = readHex32(ex.memory, rootPtr);
     const sealAfterWrite = "0x" + BigInt.asUintN(64, ex.pbit_seal_word(0)).toString(16).padStart(16, "0");
     const afterPtr = ex.pbit_probe(opts.bank, opts.coord);
     const after = readProbeResult(ex.memory, afterPtr);
     ex.pbit_rewind(1);
+    const unwoundRootRc = ex.pbit_bank_merkle_root(opts.bank, rootPtr);
+    if (unwoundRootRc !== 0) throw new Error(`pbit_bank_merkle_root expected 0 active coords after rewind, got ${unwoundRootRc}`);
+    const merkleAfterRewind = readHex32(ex.memory, rootPtr);
     const unwoundPtr = ex.pbit_probe(opts.bank, opts.coord);
     const unwound = readProbeResult(ex.memory, unwoundPtr);
     const sealAfterRewind = "0x" + BigInt.asUintN(64, ex.pbit_seal_word(0)).toString(16).padStart(16, "0");
     const out = {
-      status: unwound.payload64 === before.payload64 && sealAfterRewind === "0x0000000000000000" ? "PASS" : "FAIL",
+      status:
+        unwound.payload64 === before.payload64 &&
+        sealAfterRewind === "0x0000000000000000" &&
+        merkleAfterRewind === merkleBefore &&
+        merkleAfterWrite !== merkleBefore
+          ? "PASS"
+          : "FAIL",
       bank: opts.bank.toString(),
       coord: opts.coord.toString(),
       before_payload: before.payload64,
       written_payload: after.payload64,
       imp9_seal_word0: sealAfterWrite,
+      bank_merkle_root: merkleAfterWrite,
       rewound_payload: unwound.payload64,
       imp9_seal_after_rewind: sealAfterRewind,
+      bank_merkle_root_after_rewind: merkleAfterRewind,
       vault_used_after_rewind: ex.pbit_vault_count(),
       resident_slab_bytes: ex.pbit_resident_slab_bytes(),
     };

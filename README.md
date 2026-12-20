@@ -6,55 +6,51 @@
 
 # pbit
 
-**Arbitrary-petabit `softerspace` manifold in `237 KB` of resident RAM (`0 B` base array, freestanding C11 + `11 KB` zero-import `wasm32-simd128`).**
+**arbitrary-petabit `softerspace` manifold in `237,600` bytes of resident ram (`0` bytes base array, lean 4.35.0 verified, freestanding iso c11 + `23,378`-byte zero-import `wasm32-simd128`).**
 
-Simulate `1` petabit (`10^15` bits = `125 TB`), `1,000` petabits (`1` exabit = `125,000 TB`), or as many petabit banks as you want inside one constant L2-resident memory slab. Every coordinate resolves in $O(1)$ through a bijective 48-bit Skilling 3D Hilbert locality cube, 64-bit Fibonacci Zeckendorf encoding, zero-byte inline `N3a` regime trits, register-level trigonometric phase expansion on $\mathbb{Z}_M$, 16-byte Pass H normal-shell carriers with 17-bit algebraic parity, and reversible `N2` sparse XOR overlays sealed under an `IMP-9` incremental vault seal.
+address `1` petabit (`10^15` bits = `125` tb), `1,000` petabits (`1` exabit = `125,000` tb), or any count of petabit banks inside one constant l2-resident memory slab. every coordinate resolves in $O(1)$ through a bijective 48-bit skilling 3d hilbert locality cube, 64-bit fibonacci zeckendorf encoding, zero-byte inline `n3a` regime trits, register-level trigonometric phase expansion on $\mathbb{Z}_M$, 16-byte pass h normal-shell carriers with 17-bit algebraic parity, reversible `n2` sparse xor overlays under an `imp-9` incremental vault seal, and canonical `gg.domain-merkle-root.v1` bank commitments (`pbit_bank_merkle_root`).
 
-## Quickstart
+## quickstart
 
-### Run Immediately With `npx` (Zero Compilation, Zero Dependencies)
-
-```sh
-npx github:colonytech/pbit verify --pbits 1000
-npx github:colonytech/pbit probe 999999999999999 --pbits 1000 --bank 777
-npx github:colonytech/pbit write 999999999999999 0x51a70123cafebabe --pbits 1000 --bank 777
-npx github:colonytech/pbit bench --pbits 1000 --ops 500000
-```
-
-### Install Locally With `curl | sh` (macOS + Linux)
+### build and run from source
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/colonytech/pbit/main/install.sh | sh
-pbit bench --pbits 1000000 --ops 500000
-```
-
-### Build From Source
-
-```sh
-git clone https://github.com/colonytech/pbit.git
+git clone https://git.colony.technology/pbit.git
 cd pbit
 make test
 make bench
 ```
 
-## Architecture and Honest Conservation Ledger
+### install locally with `curl | sh` (macos + linux)
 
-`pbit` keeps all four physical ledgers explicitly separated in accordance with `draft-lmtlssss-softspace-04` and Obstruction Theorem 1:
+```sh
+curl -fsSL https://git.colony.technology/pbit/raw/branch/main/install.sh | sh
+pbit verify --pbits 1000
+pbit probe 999999999999999 --pbits 1000 --bank 777
+pbit write 999999999999999 0x51a70123cafebabe --pbits 1000 --bank 777
+pbit merkle --pbits 1000 --bank 777
+pbit bench --pbits 1000 --ops 500000
+```
 
-- **Logical Addressable Manifold (`N x 10^15` bits, `0 B` base array):** Every `(bank_id, coord)` maps bijectively onto a `16 x 16 x 16` Skilling 3D Hilbert cube and a unique non-adjacent Fibonacci Zeckendorf integer coordinate with zero base memory allocated.
-- **Zero-Byte Inline `N3a` Trits (`0..3`):** Each 16-byte Pass H normal-shell `[1.0, 2.0)` particle carries an orthogonal 2-bit regime trit selecting `0` (`VACUUM` skip), `1` (`TRIG_GEN` register-level Givens/Cayley phase expansion on $M = 1{,}474{,}560{,}000$), `2` (`TRIG + N2_DELTA` sparse overlay), or `3` (`DIRECT_RESIDENT` vault payload).
-- **Reversible `N2` Sparse Vault and `IMP-9` Incremental Seal (`237,600 B` static RAM):** Writes land in a fixed L2-resident sparse XOR table protected by 17-bit algebraic parity (`128/128` single-bit alterations rejected fail-closed), `{1,1,1,1}` single-XOR vacuum involution (`restore_abs_err = 0.0`), and exact involutory rewind (`pbit rewind`).
-- **Shannon Source-Coding Conservation:** Trigonometric phase generators expand smooth, structured coordinates in registers from `0 B` of base array; uncorrelated random payloads consume literal bytes inside the resident sparse vault.
+## architecture and conservation ledger
 
-## Verified Parity (`-O0 == -O3 == WASM`)
+`pbit` keeps all four physical ledgers explicitly separated in accordance with `draft-lmtlssss-softspace-04` and obstruction theorem 1:
 
-- **Freestanding WASM (`wasm/pbit.wasm`):** `11,191 B`, `0` external imports, bit-exact `selftest_hash = 0xad7e6e0e` matching both `-O0` and `-O3` native C11 (`0` Hilbert errors, `0` Zeckendorf errors, `0` parity errors, `0` vacuum involution errors, `0` rewind errors, `128/128` single-bit alterations refused).
-- **1-Exabit (`1,000` Petabits) Measured Throughput (Apple M1, `500,000` full probes):** `5.295 Mops/s` native C11 (`94.4 ms`) and `2.97 Mops/s` freestanding WASM (`168.1 ms`), identical sink `0x81fb71b461c449f0`, `237,600 B` resident slab, `0 B` base array.
+- **logical addressable manifold (`n x 10^15` bits, `0` bytes base array):** every `(bank_id, coord)` maps bijectively onto a `16 x 16 x 16` skilling 3d hilbert cube and a unique non-adjacent fibonacci zeckendorf integer coordinate with zero base memory allocated.
+- **zero-byte inline `n3a` trits (`0..3`):** each 16-byte pass h normal-shell `[1.0, 2.0)` particle carries an orthogonal 2-bit regime trit selecting `0` (`vacuum` skip), `1` (`trig_gen` register-level givens/cayley phase expansion on $M = 1{,}474{,}560{,}000$), `2` (`trig + n2_delta` sparse overlay), or `3` (`direct_resident` vault payload).
+- **reversible `n2` sparse vault, `imp-9` seal, and canonical `domain_merkle` bank root (`237,600` bytes static ram):** writes land in a fixed 4096-slot l2-resident sparse xor table protected by 17-bit algebraic parity (`129/129` single-bit alterations rejected fail-closed), `{1,1,1,1}` single-xor vacuum involution (`restore_abs_err = 0.0`), exact involutory rewind (`pbit_rewind`), and order-invariant sha-256 `gg.domain-merkle-root.v1` commitment (`pbit_bank_merkle_root`, zero heap allocations).
+- **shannon source-coding conservation:** trigonometric phase generators expand smooth, structured coordinates in registers from `0` bytes of base array; uncorrelated random payloads consume literal bytes inside the resident sparse vault.
 
-## Lineage
+## formal proofs and verified parity (`-O0 == -O3 == wasm`)
 
-Part of the `colony.technology` and `aquarius` `softspace` stack (`draft-lmtlssss-softspace-04`, `aquarius` Paper 2.2.0 `doi:10.5281/zenodo.24958314`, and `jolt: From Warehouse to Generator`).
+- **lean 4.35.0 specification (`proofs/lean/`):** `reverse_uno.lean`, `jolt_spec.lean`, `cavity_core.lean`, and `pbit_merkle_spec.lean` verify under `-DwarningAsError=true` with `0` `sorry`, `0` custom axioms, and standard axioms only (`propext`, `Quot.sound`), locked by `architecture-lock.json`.
+- **freestanding wasm (`wasm/pbit.wasm`):** `23,378` bytes, `0` external imports, bit-exact `selftest_hash = 0x403c2026` matching both `-O0` and `-O3` native c11 (`0` hilbert errors, `0` zeckendorf errors, `0` parity errors, `0` vacuum involution errors, `0` rewind errors, `129/129` single-bit alterations refused).
+- **1-exabit (`1,000` petabits) measured throughput (apple m6, `500,000` full probes):** `8.823 mops/s` native c11 (`56.672 ms`) and `3.065 mops/s` freestanding wasm (`163.123 ms`), identical sink `0x81fb71b461c449f0`, `237,600` bytes resident slab, `0` bytes base array.
 
-## License
+## lineage
 
-Apache-2.0 (`LICENSE`). Copyright (c) 2026 colony.technology.
+part of the `colony.technology` and `aquarius` `softspace` stack (`draft-lmtlssss-softspace-04`, `aquarius` paper 2.2.0 `doi:10.5281/zenodo.24958314`, and `jolt`).
+
+## license
+
+apache-2.0 (`LICENSE`). copyright (c) 2026 colony.technology.
