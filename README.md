@@ -34,20 +34,20 @@ pbit bench --pbits 1000 --ops 500000
 
 ## architecture and conservation ledger
 
-`pbit` keeps all four physical ledgers explicitly separated in accordance with `draft-lmtlssss-softspace-04` and obstruction theorem 1:
+`pbit` keeps all four physical ledgers explicitly separated in accordance with `draft-lmtlssss-softspace-05` (doi `10.5281/zenodo.25464671`) and obstruction theorem 1:
 
 - **logical addressable manifold (`n x 10^15` bits, `0` bytes base array):** every `(bank_id, coord)` maps bijectively onto a `16 x 16 x 16` skilling 3d hilbert cube and a unique non-adjacent fibonacci zeckendorf integer coordinate with zero base memory allocated.
 - **zero-byte inline `n3a` trits (`0..3`):** each 16-byte pass h normal-shell `[1.0, 2.0)` particle carries an orthogonal 2-bit regime trit selecting `0` (`vacuum` skip), `1` (`trig_gen` register-level givens/cayley phase expansion on $M = 1{,}474{,}560{,}000$), `2` (`trig + n2_delta` sparse overlay), or `3` (`direct_resident` vault payload).
 - **reversible `n2` sparse vault, `imp-9` seal, and canonical `domain_merkle` bank root (`237,600` bytes static ram):** writes land in a fixed 4096-slot l2-resident sparse xor table protected by 17-bit algebraic parity (`129/129` single-bit alterations rejected fail-closed), `{1,1,1,1}` single-xor vacuum involution (`restore_abs_err = 0.0`), exact involutory rewind (`pbit_rewind`), and order-invariant sha-256 `gg.domain-merkle-root.v1` commitment (`pbit_bank_merkle_root`, zero heap allocations).
 - **shannon source-coding conservation:** trigonometric phase generators expand smooth, structured coordinates in registers from `0` bytes of base array; uncorrelated random payloads consume literal bytes inside the resident sparse vault.
 
-## nested kinetic charts for `jolt` and `plato`
+## nested kinetic charts for `pulsar`
 
 nested kinetic data structures with local collision certificates inside infinite dyadic `softerspace` charts replace static dense tensors and separate deterministic generative manifold law from sparse `n2` boundary shannon surprise. inside `pbit`, recursive dyadic chart ranks (`nested_pod_rank depth slot = 2^depth + slot`) map every pod member onto a disjoint petabit bank (`nested_pod_distinct_pbit_banks`) while dynamic `n5` scaling from one cavity to `k` cavities holds the resident physical slab invariant at `237,600` bytes (`dynamic_pod_constant_slab`).
 
 school-of-fish unified movement lets one sovereign identity inhabit an entire dynamically scaled pod cluster without an external wire. peer cavities couple through reversible local momentum and phase exchanges (`school_couple_conserves_momentum`, `school_couple_left_inv`, `school_couple_right_inv`) over `highwayman` `grp1` geometric round points, while language crosses strictly at the outer entrance encoder and exit document/tool decoder. quiescent cavities holding valid collision certificates stay at `n3a = 0` with zero bus or memory work (`valid_cert_zero_work`, `quiet_pod_total_work_zero`), and `shannon_law_plus_surprise_exact` plus `predictable_trajectory_zero_surprise` confine residual bytes strictly to sparse `n2` boundary deltas.
 
-`jolt` gives this nested kinetic pod architecture a universal host for any existing open-weight model, while `plato` is our own developed native innerface model built directly on the same verified cavity law (`pod_preserves_confinement`).
+unified `pulsar` (`v1.0.0`, doi `10.5281/zenodo.25465349`, `git.colony.technology/pulsar`, `github.com/aquariuslab/pulsar`) executes both hosted open-weight checkpoints (`pulsar_hosted_model`) and our native developed innerface (`pulsar_native_model`, grounded in `aquarius 2.2.2`, doi `10.5281/zenodo.25464866`) directly on this verified cavity law (`pod_preserves_confinement`).
 
 ## formal proofs and verified parity (`-O0 == -O3 == wasm`)
 
@@ -57,7 +57,7 @@ school-of-fish unified movement lets one sovereign identity inhabit an entire dy
 
 ## lineage
 
-part of the `colony.technology` and `aquarius` `softspace` stack (`draft-lmtlssss-softspace-04`, `aquarius` paper 2.2.0 `doi:10.5281/zenodo.24958314`, and `jolt`).
+part of the `colony.technology` and `aquarius` `softspace` stack (`draft-lmtlssss-softspace-05` doi `10.5281/zenodo.25464671`, `aquarius` paper `2.2.2` doi `10.5281/zenodo.25464866`, and `pulsar` `v1.0.0` doi `10.5281/zenodo.25465349` at `https://git.colony.technology/pulsar` and `https://github.com/aquariuslab/pulsar`).
 
 ## license
 
