@@ -21,8 +21,8 @@ static int g_fails = 0;
 
 int main(void) {
     /* 1. Standard selftest parity */
-    PbitSelftestReport *rep = pbit_selftest(1000ULL);
-    CHECK(rep->passed == 1u, "pbit_selftest(1000) PASS");
+    PbitSelftestReport *rep = pbit_selftest_core(1000ULL);
+    CHECK(rep->passed == 1u, "pbit_selftest_core(1000) PASS");
     CHECK(rep->selftest_hash == 0xad7e6e0eu, "legacy selftest_hash == 0xad7e6e0e");
     CHECK(rep->tamper_detected == 128u && rep->tamper_tested == 128u, "128/128 tamper refused");
 

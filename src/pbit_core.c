@@ -13,7 +13,7 @@
  *   4. Compile-time ROM Fibonacci table + CLZ-bounded branchless Zeckendorf encoding + branchless Skilling 3D Hilbert.
  *   5. True O(1) N3a VACUUM skip and empty-vault bypass in pbit_probe_fast() & pbit_probe_batch().
  *   6. Highwayman HWM1 / Da'at-20 frame sealing for bit-exact GPU<->CPU (RTX 3070 sm_86) handoff.
- *   7. Preserves 100% bit-exact legacy parity: selftest_hash == 0xad7e6e0e, bench sink == 0x81fb71b461c449f0.
+ *   7. At 1000 banks: core hash 0xad7e6e0e, Merkle-inclusive hash 0x403c2026, 500k probe sink 0x81fb71b461c449f0.
  */
 
 #include <stdint.h>
@@ -58,7 +58,7 @@ typedef struct {
     uint64_t coord;
     PbitParticle16 carrier;
     uint32_t occupied;
-    uint32_t pad;
+    uint32_t merkle_index; /* temporary sort index in the former padding word */
 } PbitVaultSlot;
 
 typedef struct {
@@ -125,9 +125,10 @@ static uint32_t       g_undo_len = 0u;
 static uint32_t       g_undo_overflows = 0u;
 static PbitProbeResult    g_last_probe;
 static PbitSelftestReport g_last_report;
+static uint8_t            g_last_merkle_root[32];
 
-_Static_assert(sizeof(g_vault) + sizeof(g_undo) + sizeof(g_imp9_seal) <= 262144u,
-               "Resident slab must stay strictly inside 256 KiB L2 roofline");
+_Static_assert(sizeof(g_vault) + sizeof(g_undo) + sizeof(g_imp9_seal) == 237600u,
+               "Vault, undo history and seal must match the Lean slab ledger");
 
 /* Compile-time ROM Fibonacci table (F_2 .. F_93 <= 2^64-1): 0 init cost, 0 branches */
 static const uint64_t k_fib[92] = {
@@ -145,7 +146,180 @@ static const uint64_t k_fib[92] = {
     2880067194370816120ULL, 4660046610375530309ULL, 7540113804746346429ULL, 12200160415121876738ULL
 };
 
-/* ── Freestanding Exact Math & Bit Helpers (Zero libm / libc) ─────────────── */
+/* ── Freestanding Exact Math, SHA-256 & Bit Helpers (Zero libm / libc) ────── */
+
+static const uint32_t PBIT_SHA256_K[64] = {
+    0x428a2f98u, 0x71374491u, 0xb5c0fbcfu, 0xe9b5dba5u, 0x3956c25bu, 0x59f111f1u, 0x923f82a4u, 0xab1c5ed5u,
+    0xd807aa98u, 0x12835b01u, 0x243185beu, 0x550c7dc3u, 0x72be5d74u, 0x80deb1feu, 0x9bdc06a7u, 0xc19bf174u,
+    0xe49b69c1u, 0xefbe4786u, 0x0fc19dc6u, 0x240ca1ccu, 0x2de92c6fu, 0x4a7484aau, 0x5cb0a9dcu, 0x76f988dau,
+    0x983e5152u, 0xa831c66du, 0xb00327c8u, 0xbf597fc7u, 0xc6e00bf3u, 0xd5a79147u, 0x06ca6351u, 0x14292967u,
+    0x27b70a85u, 0x2e1b2138u, 0x4d2c6dfcu, 0x53380d13u, 0x650a7354u, 0x766a0abbu, 0x81c2c92eu, 0x92722c85u,
+    0xa2bfe8a1u, 0xa81a664bu, 0xc24b8b70u, 0xc76c51a3u, 0xd192e819u, 0xd6990624u, 0xf40e3585u, 0x106aa070u,
+    0x19a4c116u, 0x1e376c08u, 0x2748774cu, 0x34b0bcb5u, 0x391c0cb3u, 0x4ed8aa4au, 0x5b9cca4fu, 0x682e6ff3u,
+    0x748f82eeu, 0x78a5636fu, 0x84c87814u, 0x8cc70208u, 0x90befffau, 0xa4506cebu, 0xbef9a3f7u, 0xc67178f2u
+};
+
+typedef struct {
+    uint32_t state[8];
+    uint64_t bitlen;
+    uint8_t  block[64];
+    uint32_t buflen;
+} PbitSha256Ctx;
+
+static inline uint32_t pbit_rotr32(uint32_t x, unsigned r) {
+    return (x >> r) | (x << (32u - r));
+}
+
+static void pbit_sha256_init(PbitSha256Ctx *ctx) {
+    ctx->state[0] = 0x6a09e667u; ctx->state[1] = 0xbb67ae85u;
+    ctx->state[2] = 0x3c6ef372u; ctx->state[3] = 0xa54ff53au;
+    ctx->state[4] = 0x510e527fu; ctx->state[5] = 0x9b05688cu;
+    ctx->state[6] = 0x1f83d9abu; ctx->state[7] = 0x5be0cd19u;
+    ctx->bitlen = 0ULL;
+    ctx->buflen = 0u;
+}
+
+static void pbit_sha256_transform(PbitSha256Ctx *ctx, const uint8_t blk[64]) {
+    uint32_t w[64];
+    for (uint32_t i = 0u; i < 16u; i++) {
+        w[i] = ((uint32_t)blk[i * 4u] << 24)
+             | ((uint32_t)blk[i * 4u + 1u] << 16)
+             | ((uint32_t)blk[i * 4u + 2u] << 8)
+             | ((uint32_t)blk[i * 4u + 3u]);
+    }
+    for (uint32_t i = 16u; i < 64u; i++) {
+        uint32_t s0 = pbit_rotr32(w[i - 15u], 7u) ^ pbit_rotr32(w[i - 15u], 18u) ^ (w[i - 15u] >> 3);
+        uint32_t s1 = pbit_rotr32(w[i - 2u], 17u) ^ pbit_rotr32(w[i - 2u], 19u) ^ (w[i - 2u] >> 10);
+        w[i] = w[i - 16u] + s0 + w[i - 7u] + s1;
+    }
+    uint32_t a = ctx->state[0], b = ctx->state[1], c = ctx->state[2], d = ctx->state[3];
+    uint32_t e = ctx->state[4], f = ctx->state[5], g = ctx->state[6], h = ctx->state[7];
+    for (uint32_t i = 0u; i < 64u; i++) {
+        uint32_t S1 = pbit_rotr32(e, 6u) ^ pbit_rotr32(e, 11u) ^ pbit_rotr32(e, 25u);
+        uint32_t ch = (e & f) ^ ((~e) & g);
+        uint32_t temp1 = h + S1 + ch + PBIT_SHA256_K[i] + w[i];
+        uint32_t S0 = pbit_rotr32(a, 2u) ^ pbit_rotr32(a, 13u) ^ pbit_rotr32(a, 22u);
+        uint32_t maj = (a & b) ^ (a & c) ^ (b & c);
+        uint32_t temp2 = S0 + maj;
+        h = g; g = f; f = e; e = d + temp1;
+        d = c; c = b; b = a; a = temp1 + temp2;
+    }
+    ctx->state[0] += a; ctx->state[1] += b; ctx->state[2] += c; ctx->state[3] += d;
+    ctx->state[4] += e; ctx->state[5] += f; ctx->state[6] += g; ctx->state[7] += h;
+}
+
+static void pbit_sha256_update(PbitSha256Ctx *ctx, const uint8_t *data, size_t len) {
+    for (size_t i = 0u; i < len; i++) {
+        ctx->block[ctx->buflen++] = data[i];
+        if (ctx->buflen == 64u) {
+            pbit_sha256_transform(ctx, ctx->block);
+            ctx->bitlen += 512ULL;
+            ctx->buflen = 0u;
+        }
+    }
+}
+
+static void pbit_sha256_update_str(PbitSha256Ctx *ctx, const char *s, size_t len) {
+    pbit_sha256_update(ctx, (const uint8_t *)s, len);
+}
+
+static void pbit_sha256_final(PbitSha256Ctx *ctx, uint8_t out[32]) {
+    ctx->bitlen += (uint64_t)ctx->buflen * 8ULL;
+    ctx->block[ctx->buflen++] = 0x80u;
+    if (ctx->buflen > 56u) {
+        while (ctx->buflen < 64u) ctx->block[ctx->buflen++] = 0u;
+        pbit_sha256_transform(ctx, ctx->block);
+        ctx->buflen = 0u;
+    }
+    while (ctx->buflen < 56u) ctx->block[ctx->buflen++] = 0u;
+    for (int i = 7; i >= 0; i--) {
+        ctx->block[56u + (uint32_t)(7 - i)] = (uint8_t)((ctx->bitlen >> (i * 8)) & 0xFFULL);
+    }
+    pbit_sha256_transform(ctx, ctx->block);
+    for (uint32_t i = 0u; i < 8u; i++) {
+        out[i * 4u]      = (uint8_t)((ctx->state[i] >> 24) & 0xFFu);
+        out[i * 4u + 1u] = (uint8_t)((ctx->state[i] >> 16) & 0xFFu);
+        out[i * 4u + 2u] = (uint8_t)((ctx->state[i] >> 8) & 0xFFu);
+        out[i * 4u + 3u] = (uint8_t)(ctx->state[i] & 0xFFu);
+    }
+}
+
+static size_t pbit_fmt_u64_dec(uint64_t v, char out[24]) {
+    char rev[24];
+    size_t n = 0u;
+    if (v == 0ULL) {
+        out[0] = '0';
+        return 1u;
+    }
+    while (v > 0ULL) {
+        rev[n++] = (char)('0' + (v % 10ULL));
+        v /= 10ULL;
+    }
+    for (size_t i = 0u; i < n; i++) out[i] = rev[n - 1u - i];
+    return n;
+}
+
+static void pbit_digest_to_hex64(const uint8_t d[32], char hex[64]) {
+    static const char HEX[17] = "0123456789abcdef";
+    for (uint32_t i = 0u; i < 32u; i++) {
+        hex[i * 2u]      = HEX[(d[i] >> 4) & 0xFu];
+        hex[i * 2u + 1u] = HEX[d[i] & 0xFu];
+    }
+}
+
+static void pbit_store_le64(uint8_t *dst, uint64_t v) {
+    for (uint32_t i = 0u; i < 8u; i++) dst[i] = (uint8_t)((v >> (i * 8u)) & 0xFFULL);
+}
+
+static void pbit_store_le32(uint8_t *dst, uint32_t v) {
+    for (uint32_t i = 0u; i < 4u; i++) dst[i] = (uint8_t)((v >> (i * 8u)) & 0xFFu);
+}
+
+/* Decimal namespace order on [0, 10^15). Right-pad to 15 digits.
+ * Equal padded numbers differ only by trailing zeros, so the shorter
+ * decimal string sorts first. Zero sorts before all positive values. */
+static inline uint64_t pbit_coord_key(uint64_t x) {
+    if (x < 10000000ULL) x *= 100000000ULL;
+    if (x < 100000000000ULL) x *= 10000ULL;
+    if (x < 10000000000000ULL) x *= 100ULL;
+    if (x < 100000000000000ULL) x *= 10ULL;
+    return x;
+}
+
+static inline int pbit_slot_before(uint32_t i, uint32_t j) {
+    uint64_t a = g_vault[i].coord, b = g_vault[j].coord;
+    uint64_t ka = pbit_coord_key(a), kb = pbit_coord_key(b);
+    return ka == kb ? a < b : ka < kb;
+}
+
+/* Only the index words move. The seal, carrier and undo log stay intact. */
+static void pbit_merkle_sift(uint32_t root, uint32_t end) {
+    uint32_t slot = g_vault[root].merkle_index;
+    while (root * 2u + 1u < end) {
+        uint32_t child = root * 2u + 1u;
+        if (child + 1u < end && pbit_slot_before(g_vault[child].merkle_index,
+                                                 g_vault[child + 1u].merkle_index)) child++;
+        if (!pbit_slot_before(slot, g_vault[child].merkle_index)) break;
+        g_vault[root].merkle_index = g_vault[child].merkle_index;
+        root = child;
+    }
+    g_vault[root].merkle_index = slot;
+}
+
+static void pbit_heapsort_merkle_slots(uint32_t n) {
+    for (uint32_t i = n / 2u; i > 0u; i--) pbit_merkle_sift(i - 1u, n);
+    for (uint32_t end = n; end > 1u; ) {
+        --end;
+        uint32_t largest = g_vault[0].merkle_index;
+        g_vault[0].merkle_index = g_vault[end].merkle_index;
+        g_vault[end].merkle_index = largest;
+        pbit_merkle_sift(0u, end);
+    }
+}
+
+static void pbit_clear_merkle_order(uint32_t count) {
+    for (uint32_t i = 0; i < count; ++i) g_vault[i].merkle_index = 0u;
+}
 
 static inline uint64_t pbit_rotl64(uint64_t x, unsigned r) {
     r &= 63u;
@@ -453,6 +627,12 @@ PBIT_EXPORT uint32_t pbit_resident_slab_bytes(void) {
     return (uint32_t)(sizeof(g_vault) + sizeof(g_undo) + sizeof(g_imp9_seal));
 }
 
+/* The power-of-two capacity keeps the cursor valid across uint32_t wrap. */
+_Static_assert((PBIT_HISTORY_CAP & (PBIT_HISTORY_CAP - 1u)) == 0u, "Undo capacity must be a power of two");
+static inline PbitUndoEntry *pbit_undo_at(uint32_t offset) {
+    return &g_undo[(g_undo_overflows + offset) % PBIT_HISTORY_CAP];
+}
+
 PBIT_EXPORT uint32_t pbit_vault_count(void) { return g_vault_used; }
 PBIT_EXPORT uint32_t pbit_undo_depth(void) { return g_undo_len; }
 PBIT_EXPORT uint32_t pbit_undo_overflow_count(void) { return g_undo_overflows; }
@@ -471,18 +651,16 @@ PBIT_EXPORT int32_t pbit_write(uint64_t bank_id, uint64_t coord, uint64_t payloa
     PbitParticle16 old_c = g_vault[idx].carrier;
     PbitParticle16 new_c = pbit_pass_h_encode(bank_id, coord, payload64, n3a_trit & 3u);
 
-    int undo_recorded = 0;
-    if (g_undo_len < PBIT_HISTORY_CAP) {
-        PbitUndoEntry *u = &g_undo[g_undo_len++];
-        u->slot_idx = idx;
-        u->prev_occupied = g_vault[idx].occupied;
-        u->prev_bank = g_vault[idx].bank_id;
-        u->prev_coord = g_vault[idx].coord;
-        for (int k = 0; k < 4; k++) u->xor_mask.lane[k] = old_c.lane[k] ^ new_c.lane[k];
-        undo_recorded = 1;
-    } else {
-        g_undo_overflows++;
-    }
+    /* Each eviction advances the oldest index by one. Keep the latest
+     * changes, including repeated writes to the same coordinate. */
+    PbitUndoEntry *u = pbit_undo_at(g_undo_len);
+    if (g_undo_len < PBIT_HISTORY_CAP) g_undo_len++;
+    else g_undo_overflows++;
+    u->slot_idx = idx;
+    u->prev_occupied = g_vault[idx].occupied;
+    u->prev_bank = g_vault[idx].bank_id;
+    u->prev_coord = g_vault[idx].coord;
+    for (int k = 0; k < 4; k++) u->xor_mask.lane[k] = old_c.lane[k] ^ new_c.lane[k];
 
     if (!g_vault[idx].occupied) g_vault_used++;
     g_vault[idx].occupied = 1u;
@@ -494,7 +672,7 @@ PBIT_EXPORT int32_t pbit_write(uint64_t bank_id, uint64_t coord, uint64_t payloa
     for (int k = 0; k < 4; k++) {
         uint64_t dx = old_tag[k] ^ new_tag[k];
         g_imp9_seal[k] ^= dx;
-        if (undo_recorded) g_undo[g_undo_len - 1u].seal_xor[k] = dx;
+        u->seal_xor[k] = dx;
     }
     return 0;
 }
@@ -503,7 +681,7 @@ PBIT_EXPORT int32_t pbit_write(uint64_t bank_id, uint64_t coord, uint64_t payloa
 PBIT_EXPORT int32_t pbit_rewind(uint32_t steps) {
     uint32_t done = 0u;
     while (done < steps && g_undo_len > 0u) {
-        PbitUndoEntry *u = &g_undo[--g_undo_len];
+        PbitUndoEntry *u = pbit_undo_at(--g_undo_len);
         PbitVaultSlot *s = &g_vault[u->slot_idx];
         for (int k = 0; k < 4; k++) {
             s->carrier.lane[k] ^= u->xor_mask.lane[k];
@@ -652,8 +830,126 @@ PBIT_EXPORT uint64_t pbit_bench_fast_probes(uint64_t num_pbits, uint32_t n_ops) 
     return acc;
 }
 
-/* Complete bit-exact selftest across -O0, -O3, freestanding wasm32-simd128, and sm_86 */
-PBIT_EXPORT PbitSelftestReport *pbit_selftest(uint64_t num_pbits) {
+/* ── 6. Canonical Domain-Merkle Commitment Over Active Petabit Bank Coordinates ─
+ *
+ * Composes active sparse N2 coordinates for `bank_id` into an exact
+ * `gg.domain-merkle-root.v1` SHA-256 digest matching `domain_merkle.py`:
+ *   - domain: "pbit"
+ *   - scope:  "bank:<bank_id>"
+ *   - children: sorted lexicographically by namespace ("coord:<coord>" or "vacuum"),
+ *               bounded strictly by <= 4096 active coordinates, zero heap allocations.
+ * Fail-closed return codes:
+ *   -1 : invalid output pointer or bank_id >= g_num_pbits
+ *   -2 : invalid coordinate or active slot failed Pass H parity or {1,1,1,1} vacuum involution verification
+ *   -3 : duplicate coordinate namespace detected in active bank set
+ *   >= 0 : number of active coordinates committed (0 => canonical vacuum leaf)
+ */
+PBIT_EXPORT uint8_t *pbit_merkle_root_buf(void) {
+    return g_last_merkle_root;
+}
+
+PBIT_EXPORT int32_t pbit_bank_merkle_root(uint64_t bank_id, uint8_t *out_root) {
+    if (!out_root || bank_id >= g_num_pbits) return -1;
+
+    uint32_t count = 0u;
+    for (uint32_t i = 0u; g_vault_used && i < PBIT_VAULT_SLOTS; i++) {
+        if (!g_vault[i].occupied || g_vault[i].bank_id != bank_id) continue;
+        uint64_t payload = 0ULL;
+        uint32_t trit = 0u;
+        if (g_vault[i].coord >= PBIT_BITS_PER_PETABIT ||
+            !pbit_pass_h_decode(bank_id, g_vault[i].coord, g_vault[i].carrier, &payload, &trit) ||
+            !pbit_check_vacuum_involution(g_vault[i].carrier)) {
+            pbit_clear_merkle_order(count);
+            return -2;
+        }
+        g_vault[count++].merkle_index = i;
+    }
+
+    if (count > 1u) {
+        pbit_heapsort_merkle_slots(count);
+        for (uint32_t i = 1u; i < count; i++) {
+            if (g_vault[g_vault[i - 1u].merkle_index].coord == g_vault[g_vault[i].merkle_index].coord) {
+                pbit_clear_merkle_order(count);
+                return -3;
+            }
+        }
+    }
+
+#define PBIT_SHA256_LIT(ctx, lit) pbit_sha256_update_str((ctx), (lit), sizeof(lit) - 1u)
+
+    PbitSha256Ctx root_ctx;
+    pbit_sha256_init(&root_ctx);
+    PBIT_SHA256_LIT(&root_ctx, "{\"children\":[");
+
+    if (count == 0u) {
+        uint8_t pre[24];
+        pbit_store_le64(pre, bank_id);
+        for (uint32_t k = 0u; k < 4u; k++) pbit_store_le32(pre + 8u + k * 4u, PBIT_VACUUM_WORD);
+        PbitSha256Ctx lctx;
+        uint8_t ldig[32];
+        char lhex[64];
+        pbit_sha256_init(&lctx);
+        pbit_sha256_update(&lctx, pre, sizeof(pre));
+        pbit_sha256_final(&lctx, ldig);
+        pbit_digest_to_hex64(ldig, lhex);
+
+        PBIT_SHA256_LIT(&root_ctx, "{\"kind\":\"LEAF\",\"namespace\":\"vacuum\",\"root_sha256\":\"");
+        pbit_sha256_update_str(&root_ctx, lhex, 64u);
+        PBIT_SHA256_LIT(&root_ctx, "\",\"schema\":\"gg.domain-merkle-child.v1\"}");
+    } else {
+        for (uint32_t i = 0u; i < count; i++) {
+            if (i > 0u) PBIT_SHA256_LIT(&root_ctx, ",");
+            const PbitVaultSlot *s = &g_vault[g_vault[i].merkle_index];
+            uint8_t pre[32];
+            pbit_store_le64(pre, s->bank_id);
+            pbit_store_le64(pre + 8u, s->coord);
+            for (uint32_t k = 0u; k < 4u; k++) pbit_store_le32(pre + 16u + k * 4u, s->carrier.lane[k]);
+            PbitSha256Ctx lctx;
+            uint8_t ldig[32];
+            char lhex[64];
+            char cdec[24];
+            size_t clen = pbit_fmt_u64_dec(s->coord, cdec);
+            pbit_sha256_init(&lctx);
+            pbit_sha256_update(&lctx, pre, sizeof(pre));
+            pbit_sha256_final(&lctx, ldig);
+            pbit_digest_to_hex64(ldig, lhex);
+
+            PBIT_SHA256_LIT(&root_ctx, "{\"kind\":\"LEAF\",\"namespace\":\"coord:");
+            pbit_sha256_update_str(&root_ctx, cdec, clen);
+            PBIT_SHA256_LIT(&root_ctx, "\",\"root_sha256\":\"");
+            pbit_sha256_update_str(&root_ctx, lhex, 64u);
+            PBIT_SHA256_LIT(&root_ctx, "\",\"schema\":\"gg.domain-merkle-child.v1\"}");
+        }
+    }
+
+    char bdec[24];
+    size_t blen = pbit_fmt_u64_dec(bank_id, bdec);
+    PBIT_SHA256_LIT(&root_ctx, "],\"domain\":\"pbit\",\"schema\":\"gg.domain-merkle-root.v1\",\"scope\":\"bank:");
+    pbit_sha256_update_str(&root_ctx, bdec, blen);
+    PBIT_SHA256_LIT(&root_ctx, "\"}");
+#undef PBIT_SHA256_LIT
+
+    pbit_sha256_final(&root_ctx, out_root);
+    pbit_clear_merkle_order(count);
+    if (out_root != g_last_merkle_root) {
+        for (uint32_t i = 0u; i < 32u; i++) g_last_merkle_root[i] = out_root[i];
+    }
+    return (int32_t)count;
+}
+
+/* Complete bit-exact selftest across -O0, -O3, and freestanding wasm32-simd128 */
+static PbitSelftestReport *pbit_finish_report(PbitSelftestReport *rep, uint32_t fnv) {
+    rep->selftest_hash = fnv;
+    rep->passed = (rep->hilbert_errors == 0u &&
+                   rep->zeckendorf_errors == 0u &&
+                   rep->parity_errors == 0u &&
+                   rep->vacuum_inv_errors == 0u &&
+                   rep->rewind_errors == 0u &&
+                   rep->tamper_detected == rep->tamper_tested) ? 1u : 0u;
+    return rep;
+}
+
+static PbitSelftestReport *pbit_selftest_core(uint64_t num_pbits) {
     pbit_init(num_pbits > 0ULL ? num_pbits : 1ULL, 0x51A701239E3779B9ULL);
     PbitSelftestReport *rep = &g_last_report;
     rep->passed = 0u;
@@ -712,7 +1008,7 @@ PBIT_EXPORT PbitSelftestReport *pbit_selftest(uint64_t num_pbits) {
     if (!pbit_imp9_verify_vault()) rep->parity_errors++;
 
     /* Negative control: flip every bit across all 128 carrier bits — standalone Pass H AND IMP-9 must catch 128/128 */
-    uint32_t test_slot = g_undo[g_undo_len - 1u].slot_idx;
+    uint32_t test_slot = pbit_undo_at(g_undo_len - 1u)->slot_idx;
     for (int bit = 0; bit < 128; bit++) {
         rep->tamper_tested++;
         g_vault[test_slot].carrier.lane[bit >> 5] ^= (1u << (bit & 31));
@@ -737,14 +1033,53 @@ PBIT_EXPORT PbitSelftestReport *pbit_selftest(uint64_t num_pbits) {
         }
     }
 
-    rep->selftest_hash = fnv;
-    rep->passed = (rep->hilbert_errors == 0u &&
-                   rep->zeckendorf_errors == 0u &&
-                   rep->parity_errors == 0u &&
-                   rep->vacuum_inv_errors == 0u &&
-                   rep->rewind_errors == 0u &&
-                   rep->tamper_detected == rep->tamper_tested) ? 1u : 0u;
-    return rep;
+    return pbit_finish_report(rep, fnv);
+}
+
+PBIT_EXPORT PbitSelftestReport *pbit_selftest(uint64_t num_pbits) {
+    PbitSelftestReport *rep = pbit_selftest_core(num_pbits);
+    if (!rep->passed) return rep;
+    uint32_t fnv = rep->selftest_hash;
+
+    /* 5. Canonical domain-merkle commitment: order-invariance, tamper refusal, and vacuum unwind */
+    uint64_t mbank = 777ULL % g_num_pbits;
+    uint8_t root_vac0[32] = {0}, root_fwd[32] = {0}, root_rev[32] = {0}, root_vac1[32] = {0}, root_bad[32];
+    if (pbit_bank_merkle_root(mbank, root_vac0) != 0) rep->parity_errors++;
+    const uint64_t mcoords[3] = { 999999999999999ULL, 42ULL, 1000000000007ULL };
+    const uint64_t mvals[3]   = { 0x51A70123CAFEBABEULL, 0x1122334455667788ULL, 0xFEDCBA9876543210ULL };
+    for (uint32_t k = 0u; k < 3u; k++) {
+        if (pbit_write(mbank, mcoords[k], mvals[k], PBIT_N3A_TRIG_N2_DELTA) != 0) rep->rewind_errors++;
+    }
+    if (pbit_bank_merkle_root(mbank, root_fwd) != 3) rep->parity_errors++;
+    /* Negative control: 1-bit carrier tamper must fail closed in pbit_bank_merkle_root */
+    if (g_undo_len != 3u) {
+        rep->rewind_errors++;
+        return pbit_finish_report(rep, fnv);
+    }
+    uint32_t mslot = pbit_undo_at(g_undo_len - 1u)->slot_idx;
+    rep->tamper_tested++;
+    g_vault[mslot].carrier.lane[0] ^= 1u;
+    if (pbit_bank_merkle_root(mbank, root_bad) == -2) rep->tamper_detected++;
+    g_vault[mslot].carrier.lane[0] ^= 1u;
+    pbit_rewind(3u);
+    if (pbit_bank_merkle_root(mbank, root_vac1) != 0) rep->rewind_errors++;
+    for (uint32_t i = 0u; i < 32u; i++) {
+        if (root_vac0[i] != root_vac1[i]) { rep->rewind_errors++; break; }
+    }
+    /* Re-write in reversed order: canonical domain-merkle root must match bit-identically */
+    for (int k = 2; k >= 0; k--) {
+        if (pbit_write(mbank, mcoords[k], mvals[k], PBIT_N3A_TRIG_N2_DELTA) != 0) rep->rewind_errors++;
+    }
+    if (pbit_bank_merkle_root(mbank, root_rev) != 3) rep->parity_errors++;
+    for (uint32_t i = 0u; i < 32u; i++) {
+        if (root_fwd[i] != root_rev[i]) { rep->parity_errors++; break; }
+        fnv ^= (uint32_t)root_fwd[i];
+        fnv *= 16777619u;
+    }
+    pbit_rewind(3u);
+    if (g_vault_used != 0u || g_undo_len != 0u) rep->rewind_errors++;
+
+    return pbit_finish_report(rep, fnv);
 }
 
 #ifdef PBIT_NATIVE_MAIN
@@ -802,6 +1137,19 @@ int main(int argc, char **argv) {
                pbit_resident_slab_bytes());
         return 0;
     }
+    if (strcmp(cmd, "merkle") == 0) {
+        pbit_init(num_pbits, 0x51A701239E3779B9ULL);
+        uint8_t root[32];
+        char hex[65];
+        int32_t cnt = pbit_bank_merkle_root(bank % g_num_pbits, root);
+        if (cnt < 0) return 1;
+        pbit_digest_to_hex64(root, hex);
+        hex[64] = '\0';
+        printf("{\"schema\":\"gg.domain-merkle-root.v1\",\"domain\":\"pbit\",\"bank\":%llu,"
+               "\"active_coords\":%d,\"root_sha256\":\"%s\",\"resident_slab_bytes\":%u,\"base_array_bytes\":0}\n",
+               (unsigned long long)(bank % g_num_pbits), cnt, hex, pbit_resident_slab_bytes());
+        return 0;
+    }
     if (strcmp(cmd, "bench") == 0) {
         double t0 = now_ms();
         uint64_t sink = pbit_bench_probes(num_pbits, n_ops);
@@ -826,7 +1174,7 @@ int main(int argc, char **argv) {
                dt, mops, pbit_resident_slab_bytes(), (unsigned long long)sink);
         return 0;
     }
-    fprintf(stderr, "Usage: pbit <verify|probe|bench|bench-fast> [--pbits N] [--bank B] [--ops K] [coord]\n");
+    fprintf(stderr, "Usage: pbit <verify|probe|merkle|bench|bench-fast> [--pbits N] [--bank B] [--ops K] [coord]\n");
     return 2;
 }
 #endif

@@ -6,55 +6,59 @@
 
 # pbit
 
-**Arbitrary-petabit `softerspace` manifold in `237 KB` of resident RAM (`0 B` base array, freestanding C11 + `11 KB` zero-import `wasm32-simd128`).**
+**pbit** addresses `N × 10^15` logical bits in `N` petabit banks. The C11 core uses a fixed 237,600-byte slab for sparse writes, undo records and the seal. The base array uses zero bytes. The bundled WebAssembly module runs with zero imports.
 
-Simulate `1` petabit (`10^15` bits = `125 TB`), `1,000` petabits (`1` exabit = `125,000 TB`), or as many petabit banks as you want inside one constant L2-resident memory slab. Every coordinate resolves in $O(1)$ through a bijective 48-bit Skilling 3D Hilbert locality cube, 64-bit Fibonacci Zeckendorf encoding, zero-byte inline `N3a` regime trits, register-level trigonometric phase expansion on $\mathbb{Z}_M$, 16-byte Pass H normal-shell carriers with 17-bit algebraic parity, and reversible `N2` sparse XOR overlays sealed under an `IMP-9` incremental vault seal.
-
-## Quickstart
-
-### Run Immediately With `npx` (Zero Compilation, Zero Dependencies)
+## run
 
 ```sh
 npx github:colonytech/pbit verify --pbits 1000
 npx github:colonytech/pbit probe 999999999999999 --pbits 1000 --bank 777
 npx github:colonytech/pbit write 999999999999999 0x51a70123cafebabe --pbits 1000 --bank 777
-npx github:colonytech/pbit bench --pbits 1000 --ops 500000
+npx github:colonytech/pbit merkle --pbits 1000 --bank 777
 ```
 
-### Install Locally With `curl | sh` (macOS + Linux)
+Each command starts a new bank set. The `write` command prints the changed bank root and rewinds the write in the same process. A separate `merkle` command reports the initial root of the selected bank.
+
+## build and verify
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/colonytech/pbit/main/install.sh | sh
-pbit bench --pbits 1000000 --ops 500000
-```
-
-### Build From Source
-
-```sh
-git clone https://github.com/colonytech/pbit.git
+git clone https://git.colony.technology/pbit.git
 cd pbit
-make test
+make -B test
 make bench
 ```
 
-## Architecture and Honest Conservation Ledger
+Source mirrors are available on [GitHub](https://github.com/colonytech/pbit) and [Codeberg](https://codeberg.org/colonytech/pbit). To install the CLI from a mirror, run `sh install.sh`. Set `PBIT_REPO` to select the clone URL. The Node.js CLI uses the bundled module when the native executable is absent or when you specify `--wasm`. Rebuilding the module requires Clang with the WebAssembly target and `wasm-ld`. Set `WASM_CC` to select that compiler.
 
-`pbit` keeps all four physical ledgers explicitly separated in accordance with `draft-lmtlssss-softspace-04` and Obstruction Theorem 1:
+## storage and rewind
 
-- **Logical Addressable Manifold (`N x 10^15` bits, `0 B` base array):** Every `(bank_id, coord)` maps bijectively onto a `16 x 16 x 16` Skilling 3D Hilbert cube and a unique non-adjacent Fibonacci Zeckendorf integer coordinate with zero base memory allocated.
-- **Zero-Byte Inline `N3a` Trits (`0..3`):** Each 16-byte Pass H normal-shell `[1.0, 2.0)` particle carries an orthogonal 2-bit regime trit selecting `0` (`VACUUM` skip), `1` (`TRIG_GEN` register-level Givens/Cayley phase expansion on $M = 1{,}474{,}560{,}000$), `2` (`TRIG + N2_DELTA` sparse overlay), or `3` (`DIRECT_RESIDENT` vault payload).
-- **Reversible `N2` Sparse Vault and `IMP-9` Incremental Seal (`237,600 B` static RAM):** Writes land in a fixed L2-resident sparse XOR table protected by 17-bit algebraic parity (`128/128` single-bit alterations rejected fail-closed), `{1,1,1,1}` single-XOR vacuum involution (`restore_abs_err = 0.0`), and exact involutory rewind (`pbit rewind`).
-- **Shannon Source-Coding Conservation:** Trigonometric phase generators expand smooth, structured coordinates in registers from `0 B` of base array; uncorrelated random payloads consume literal bytes inside the resident sparse vault.
+| Item | Capacity | Bytes |
+| --- | ---: | ---: |
+| Pass H vault | 4,096 slots × 40 | 163,840 |
+| N2 undo history | 1,024 records × 72 | 73,728 |
+| IMP-9 seal | 4 words × 8 | 32 |
+| **Total slab** | | **237,600** |
 
-## Verified Parity (`-O0 == -O3 == WASM`)
+A bank accepts coordinates from 0 through 999,999,999,999,999. One thousand banks address one exabit. The phase generator produces structured values from the coordinate and bank. Independent payloads occupy physical vault slots. All banks share the same 4,096 slots. The slab count excludes code, the execution stack and result buffers.
 
-- **Freestanding WASM (`wasm/pbit.wasm`):** `11,191 B`, `0` external imports, bit-exact `selftest_hash = 0xad7e6e0e` matching both `-O0` and `-O3` native C11 (`0` Hilbert errors, `0` Zeckendorf errors, `0` parity errors, `0` vacuum involution errors, `0` rewind errors, `128/128` single-bit alterations refused).
-- **1-Exabit (`1,000` Petabits) Measured Throughput (Apple M1, `500,000` full probes):** `5.295 Mops/s` native C11 (`94.4 ms`) and `2.97 Mops/s` freestanding WASM (`168.1 ms`), identical sink `0x81fb71b461c449f0`, `237,600 B` resident slab, `0 B` base array.
+`pbit_write` records the previous state and the XOR change to the carrier and seal. Once the history is full, the next successful write replaces the oldest record. `pbit_rewind` returns the number of writes it restored. Read `pbit_undo_depth` for the available history and `pbit_undo_overflow_count` for the number of evictions since initialization.
 
-## Lineage
+## probes and commitments
 
-Part of the `colony.technology` and `aquarius` `softspace` stack (`draft-lmtlssss-softspace-04`, `aquarius` Paper 2.2.0 `doi:10.5281/zenodo.24958314`, and `jolt: From Warehouse to Generator`).
+The full probe returns the 48-bit Skilling Hilbert key, three 16-bit axes, the Zeckendorf representation and the payload. `pbit_probe_fast` skips the coordinate transforms and bypasses phase calculations for vacuum values. `pbit_probe_batch` returns a batch result for HWM1 framing. The CUDA source is in `cuda/` and the standalone integer helpers are in `src/pbit_softmath_kv.h`.
 
-## License
+`pbit_bank_merkle_root` validates each active carrier and commits the selected bank to a `gg.domain-merkle-root.v1` SHA-256 root. Decimal coordinate names sort in string order, so `coord:10` precedes `coord:2`. The sort uses the spare word in each vault slot and clears it before returning. The root is independent of insertion order. Request it explicitly to keep the sort out of the write path.
 
-Apache-2.0 (`LICENSE`). Copyright (c) 2026 colony.technology.
+## verification
+
+At 1,000 banks the original core check returns `0xad7e6e0e` and rejects 128 of 128 single-bit changes. The extended check includes the bank root, rejects 129 of 129 changes and returns `0x403c2026`. The native C11 builds at `-O0` and `-O3` and the 25,050-byte `wasm32-simd128` build agree. The 500,000-probe result is `0x81fb71b461c449f0`.
+
+The seven Lean 4.35.0 modules in [proofs/lean](proofs/lean) specify the slab accounting, reversible state transitions, bank commitments and kinetic charts for pulsar. [architecture-lock.json](architecture-lock.json) lists the required declarations and native exports. The runtime checks exercise the C and WebAssembly implementations.
+
+## lineage
+
+Part of the colony.technology and aquarius softspace stack. See [softspace](https://doi.org/10.5281/zenodo.25464671), [aquarius 2.2.2](https://doi.org/10.5281/zenodo.25464866) and [pulsar](https://github.com/aquariuslab/pulsar).
+
+## license
+
+Apache-2.0 ([LICENSE](LICENSE)). Copyright © 2026 colony.technology.

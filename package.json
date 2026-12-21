@@ -8,9 +8,13 @@
     "pbit": "./bin/pbit.mjs"
   },
   "files": [
+    "architecture-lock.json",
     "bin/pbit.mjs",
+    "proofs/lean",
     "wasm/pbit.wasm",
-    "src/pbit_core.c",
+    "src",
+    "cuda",
+    "tests",
     "Makefile",
     "install.sh",
     "README.md",

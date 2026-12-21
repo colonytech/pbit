@@ -28,19 +28,24 @@ bin/pbit_gpu_sm86: cuda/pbit_gpu_sm86.cu
 
 test: native wasm adversarial
 	@echo "=== Checking -O0 == -O3 == WASM bit-exact parity ==="
-	@$(CC) -O0 -std=c11 -Wall -Wextra -Werror -ffp-contract=off -DPBIT_NATIVE_MAIN src/pbit_core.c -o /tmp/pbit_o0_check
-	@O0=$$(/tmp/pbit_o0_check verify --pbits 1000); \
+	@set -eu; d=$$(mktemp -d); trap 'rm -f "$$d/o0"; rmdir "$$d"' EXIT; \
+	 $(CC) $(filter-out -O3,$(CFLAGS)) -O0 -DPBIT_NATIVE_MAIN src/pbit_core.c -o "$$d/o0"; \
+	 O0=$$("$$d/o0" verify --pbits 1000); \
 	 O3=$$(./bin/pbit verify --pbits 1000); \
-	 rm -f /tmp/pbit_o0_check; \
-	 test "$$O0" = "$$O3" || (echo "O0 != O3"; exit 1)
-	@node bin/pbit.mjs verify --pbits 1000 --wasm --json
-	@node bin/pbit.mjs write 999999999999999 0x51a70123cafebabe --pbits 1000 --bank 777 --json
+	 test "$$O0" = "$$O3" || { echo "O0 != O3"; exit 1; }; \
+	 W=$$(node bin/pbit.mjs verify --pbits 1000 --wasm --json); \
+	 echo "$$W"; \
+	 node -e 'const [n,w] = process.argv.slice(1).map(JSON.parse); for (const k of Object.keys(n)) if (String(n[k]) !== String(w[k])) throw Error(k + " differs"); if (n.selftest_hash !== "0x403c2026" || n.tamper_refused !== "129/129") throw Error("unexpected Merkle report")' "$$O3" "$$W"
+	@node bin/pbit.mjs write 999999999999999 0x51a70123cafebabe --pbits 1000 --bank 777 --wasm --json
+	@node bin/pbit.mjs merkle --pbits 1000 --bank 777 --wasm --json
 	@echo "ALL PBIT PARITY GATES PASS"
 
-adversarial: src/pbit_core.c tests/test_pbit_adversarial.c
-	@$(CC) $(CFLAGS) -fsanitize=undefined -fno-sanitize-recover=all tests/test_pbit_adversarial.c -o /tmp/pbit_adv_ubsan
-	@/tmp/pbit_adv_ubsan
-	@rm -f /tmp/pbit_adv_ubsan
+adversarial: src/pbit_core.c src/pbit_softmath_kv.h tests/test_pbit_adversarial.c tests/test_pbit_softmath_kv.c
+	@set -eu; d=$$(mktemp -d); trap 'rm -f "$$d/check"; rmdir "$$d"' EXIT; \
+	 for f in tests/test_pbit_adversarial.c tests/test_pbit_softmath_kv.c; do \
+	   $(CC) $(CFLAGS) -fsanitize=undefined -fno-sanitize-recover=all "$$f" -o "$$d/check"; \
+	   "$$d/check"; \
+	 done
 
 bench: native wasm
 	@./bin/pbit bench --pbits 1000 --ops 500000
