@@ -28,7 +28,7 @@ make -B test
 make bench
 ```
 
-Source mirrors are available on [GitHub](https://github.com/colonytech/pbit) and [Codeberg](https://codeberg.org/colonytech/pbit). To install the CLI from a mirror, run `sh install.sh`. Set `PBIT_REPO` to select the clone URL. The Node.js CLI uses the bundled module when the native executable is absent or when you specify `--wasm`. Rebuilding the module requires Clang with the WebAssembly target and `wasm-ld`. Set `WASM_CC` to select that compiler.
+Source mirrors are available on [Codeberg](https://codeberg.org/colonytech/pbit). To install the CLI from a mirror, run `sh install.sh`. Set `PBIT_REPO` to select the clone URL. The Node.js CLI uses the bundled module when the native executable is absent or when you specify `--wasm`. Rebuilding the module requires Clang with the WebAssembly target and `wasm-ld`. Set `WASM_CC` to select that compiler.
 
 ## storage and rewind
 
