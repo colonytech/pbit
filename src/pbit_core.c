@@ -17,17 +17,13 @@
  */
 
 #include <stdint.h>
+#include "pbit_core.h"
 #include <stddef.h>
 
 #if defined(__clang__) || !defined(__GNUC__)
 #pragma STDC FP_CONTRACT OFF
 #endif
 
-#ifdef __wasm__
-#define PBIT_EXPORT __attribute__((visibility("default")))
-#else
-#define PBIT_EXPORT
-#endif
 
 #define PBIT_BITS_PER_PETABIT   1000000000000000ULL  /* 10^15 bits = 125 TB logical address span */
 #define PBIT_PHASE_M            1474560000ULL        /* 22,500 * 2^16 exact integer phase lattice */
@@ -49,9 +45,6 @@
 
 /* ── 16-Byte Pass H Normal-Shell Particle & Vault Structures ──────────────── */
 
-typedef struct {
-    uint32_t lane[4]; /* IEEE-754 floats in [1.0, 2.0): 4 x 23 = 92 payload/parity bits */
-} PbitParticle16;
 
 typedef struct {
     uint64_t bank_id;
@@ -70,44 +63,8 @@ typedef struct {
     uint64_t seal_xor[4];
 } PbitUndoEntry;
 
-typedef struct {
-    uint64_t bank_id;
-    uint64_t coord;
-    uint64_t hilbert48;
-    uint64_t zeckendorf_lo;
-    uint64_t zeckendorf_hi;
-    uint64_t payload64;
-    uint32_t qx, qy, qz;
-    uint32_t n3a_trit;
-    uint32_t parity_ok;
-    uint32_t vacuum_inv_ok;
-    double   trig_cos;
-    double   trig_sin;
-    PbitParticle16 carrier;
-} PbitProbeResult;
 
-typedef struct {
-    uint32_t passed;
-    uint32_t hilbert_errors;
-    uint32_t zeckendorf_errors;
-    uint32_t parity_errors;
-    uint32_t vacuum_inv_errors;
-    uint32_t rewind_errors;
-    uint32_t tamper_detected;
-    uint32_t tamper_tested;
-    uint32_t selftest_hash;
-    uint32_t resident_slab_bytes;
-    uint64_t logical_pbits;
-} PbitSelftestReport;
 
-typedef struct {
-    uint32_t magic;       /* 0x314D5748u = "HWM1" */
-    uint32_t flags;       /* bit0=vault_sealed, bit1=vacuum_skip_en */
-    uint64_t bank_id;
-    uint64_t start_coord;
-    uint64_t count;
-    uint64_t daat_seal[4];
-} PbitHwm1Frame64;
 
 /* Compile-time Roofline & Cavity Invariants (Zero-Exception Enforcement) */
 _Static_assert(sizeof(PbitParticle16) == 16, "Pass H particle must be exactly 16 bytes");
