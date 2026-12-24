@@ -14,6 +14,10 @@ the mark's own description gives its construction.
 - turned 120° about the centre, the figure is the order in which the 16 × 16 × 16 cube visits its sixty-four 4 × 4 × 4 blocks
 - module 58, stroke 29, round joins and caps, ink height 377
 
+## favicon
+
+the [16 px favicon](../assets/favicon.svg) follows the order-1 path through the eight sub-blocks. the same outline appears in black on light screens and white on dark screens. the full mark retains all 30 face edges.
+
 ## frame
 
 - viewbox `0 0 512 512`, one `<path id="mark">` with `fill-rule="evenodd"`, fill `#000000` in `assets/mark.svg` and `#ffffff` in `assets/mark-dark.svg`
