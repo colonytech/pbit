@@ -8,7 +8,7 @@
 
 **We address petabits in softerspace and carry reversible programs through one fixed bank.**
 
-We separate the size of the address space from the amount of information that crosses the boundary at one time. We can visit a sequence of any finite length by reading a window, restoring the bank and using it again. The last window we visit on the way out is the first we visit on the way back.
+We separate the size of the address space from the amount of information that crosses the boundary at one time. We can visit a sequence of any finite length by reading a window, restoring the bank and using it again. The last word we read on the way out is the first we read on the way back. A partial window can change which words travel together. Each word keeps its absolute address.
 
 [The stream interface](src/pbit_window.h) preserves each absolute address in either direction. [The proof](proofs/lean/pbit_window.lean) gives the order and the condition for exact return. Run `make stream` to check the compiled path across window boundaries. One window holds up to 1,024 words. The caller supplies the sequence.
 
