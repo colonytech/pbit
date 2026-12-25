@@ -1,4 +1,4 @@
-# Da'at Campaign 1A & 1B Receipt — `pbit` Pure-Softspace Upgrades
+# Da'at Campaign 1A & 1B Receipt — `pbit` pure-softspace Upgrades
 
 - **Base Commit:** `colonytech/pbit@dce549a0acf5e06e90e45323e061ec2475b1f81a`
 - **Deliverable:** `pbit_pure_softspace_upgrades.zip` (NO PR / NO push to `colonytech/pbit`)
@@ -10,9 +10,9 @@
 4. **C11 Undefined Behavior in `pbit_rotl64(x, 0)`:** Caught live by UBSan (`shift exponent 64`). Fixed with zero-safe rotate guard.
 5. **Roofline & Cavity `_Static_assert` Enforcement:** Added compile-time `_Static_assert` guards for `PbitParticle16 == 16 B`, `PbitHwm1Frame64 == 64 B`, power-of-2 vault slots, and total static slab `<= 256 KiB` L2 roofline (`237,600 B`).
 
-## 2. Pure-Softspace Optimizations & Live Silicon Receipts
+## 2. pure-softspace Optimizations & Live Silicon Receipts
 - Branchless Skilling 3D Hilbert encode/decode + compile-time ROM Fibonacci table (`k_fib[92]`) + binary-bounded non-adjacent Zeckendorf + empty-vault lookup bypass + true `O(1)` `N3a = VACUUM` skip in `pbit_probe_fast()` / `pbit_probe_batch()`.
-- Clause-6 RTX 3070 `sm_86` CUDA accelerator (`cuda/pbit_gpu_sm86.cu`, ZERO C++ STL, `--fmad=false`) with `64 B` Highwayman `HWM1` frame (`0 B` PCIe logits, `0 B` hot disk).
+- Clause-6 RTX 3070 `sm_86` CUDA accelerator (`cuda/pbit_gpu_sm86.cu`, ZERO C++ STL, `--fmad=false`) with `64 B` highwayman `HWM1` frame (`0 B` PCIe logits, `0 B` hot disk).
 
 | Target / Path | Ops | Elapsed (ms) | Throughput (Mops/s) | Sink / Selftest Hash | Parity |
 | :--- | ---: | ---: | ---: | :--- | :--- |
