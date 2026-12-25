@@ -4,7 +4,7 @@ NVCC     ?= nvcc
 CFLAGS   := -O3 -std=c11 -Wall -Wextra -Werror -ffp-contract=off
 WFLAGS   := --target=wasm32 -O3 -msimd128 -mbulk-memory -fno-builtin -nostdlib -ffp-contract=off -Wall -Wextra -Werror
 
-.PHONY: all native wasm cuda test bench adversarial stream clean
+.PHONY: all native wasm cuda test bench adversarial stream laws clean
 
 all: native wasm
 
@@ -26,7 +26,7 @@ bin/pbit_gpu_sm86: cuda/pbit_gpu_sm86.cu
 	@mkdir -p bin
 	$(NVCC) -ccbin clang-14 -arch=sm_86 -O3 --fmad=false -Xcompiler "-Wall -Wextra -Werror" cuda/pbit_gpu_sm86.cu -o bin/pbit_gpu_sm86.tmp && mv -f bin/pbit_gpu_sm86.tmp bin/pbit_gpu_sm86
 
-test: native wasm adversarial stream
+test: native wasm adversarial stream laws
 	@echo "=== Checking -O0 == -O3 == WASM bit-exact parity ==="
 	@set -eu; d=$$(mktemp -d); trap 'rm -f "$$d/o0"; rmdir "$$d"' EXIT; \
 	 $(CC) $(filter-out -O3,$(CFLAGS)) -O0 -DPBIT_NATIVE_MAIN src/pbit_core.c -o "$$d/o0"; \
@@ -53,6 +53,16 @@ stream: src/pbit_core.c src/pbit_core.h src/pbit_window.h tests/pbit_stream.c
 	   $(CC) $(filter-out -O3,$(CFLAGS)) "$$opt" -fsanitize=undefined -fno-sanitize-recover=all tests/pbit_stream.c src/pbit_core.c -o "$$d/stream"; \
 	   "$$d/stream"; \
 	 done
+
+laws: laws/hilbert48.c laws/hilbert48.inc src/pbit_core.c src/pbit_core.h
+	@set -eu; d=$$(mktemp -d); trap 'rm -rf "$$d"' EXIT; \
+	 $(CC) $(filter-out -O3,$(CFLAGS)) -O3 -Ilaws laws/hilbert48.c -o "$$d/o3" -lm; \
+	 $(CC) $(filter-out -O3,$(CFLAGS)) -O0 -Ilaws laws/hilbert48.c -o "$$d/o0" -lm; \
+	 $(CC) $(filter-out -O3,$(CFLAGS)) -O2 -DGLEAN_TRUE -Ilaws laws/hilbert48.c -o "$$d/true" -lm; \
+	 O3=$$("$$d/o3"); O0=$$("$$d/o0"); TR=$$("$$d/true" 2>"$$d/w.txt"); \
+	 test "$$O3" = "$$O0" && test "$$O3" = "$$TR"; \
+	 grep -Eq '^[0-9]+ numbers were asked for and 0 of them were wrong$$' "$$d/w.txt"; \
+	 echo "$$O3"
 
 bench: native wasm
 	@./bin/pbit bench --pbits 1000 --ops 500000
