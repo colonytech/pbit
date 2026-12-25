@@ -1,7 +1,7 @@
 {
   "name": "@colonytech/pbit",
   "version": "1.0.0",
-  "description": "Arbitrary-petabit softerspace manifold (0 B base array, Skilling 3D Hilbert + Zeckendorf + N3a trits + Pass H + IMP-9) in freestanding C11 and 0-import WASM.",
+  "description": "We address petabits in softerspace and carry reversible programs through one fixed bank. We read, rewind and reuse the same 237,600 bytes.",
   "type": "module",
   "license": "Apache-2.0",
   "bin": {

@@ -6,7 +6,17 @@
 
 # pbit
 
-**pbit** addresses `N × 10^15` logical bits in `N` petabit banks. The C11 core uses a fixed 237,600-byte slab for sparse writes, undo records and the seal. The base array uses zero bytes. The bundled WebAssembly module runs with zero imports.
+**We address petabits in softerspace and carry reversible programs through one fixed bank.**
+
+We separate the size of the address space from the amount of information that crosses the boundary at one time. We can visit a sequence of any finite length by reading a window, restoring the bank and using it again. The last window we visit on the way out is the first we visit on the way back.
+
+[The stream interface](src/pbit_window.h) preserves each absolute address in either direction. [The proof](proofs/lean/pbit_window.lean) gives the order and the condition for exact return. Run `make stream` to check the compiled path across window boundaries. One window holds up to 1,024 words. The caller supplies the sequence.
+
+In [qbit](https://github.com/colonytech/qbit) we use this same bank to run reversible quantum programs on classical silicon. [glean](https://github.com/colonytech/glean) supplies the law and its inverse. The [program theorem and reproducible checks](https://github.com/colonytech/qbit/blob/main/docs/recognition.md) connect the three protocols.
+
+## address space
+
+We address `N × 10^15` logical bits in `N` petabit banks. The C11 core uses a fixed 237,600-byte slab for sparse writes, undo records and the seal. The base array uses zero bytes. The bundled WebAssembly module runs with zero imports.
 
 ## run
 
@@ -53,7 +63,7 @@ The full probe returns the 48-bit Skilling Hilbert key, three 16-bit axes, the Z
 
 At 1,000 banks the original core check returns `0xad7e6e0e` and rejects 128 of 128 single-bit changes. The extended check includes the bank root, rejects 129 of 129 changes and returns `0x403c2026`. The native C11 builds at `-O0` and `-O3` and the 25,050-byte `wasm32-simd128` build agree. The 500,000-probe result is `0x81fb71b461c449f0`.
 
-The seven Lean 4.35.0 modules in [proofs/lean](proofs/lean) specify the slab accounting, reversible state transitions, bank commitments and kinetic charts for pulsar. [architecture-lock.json](architecture-lock.json) lists the required declarations and native exports. The runtime checks exercise the C and WebAssembly implementations.
+The Lean 4.35.0 modules in [proofs/lean](proofs/lean) specify the slab accounting, reversible state transitions, bank commitments and kinetic charts for pulsar. [architecture-lock.json](architecture-lock.json) lists the required declarations and native exports. The runtime checks exercise the C and WebAssembly implementations.
 
 ## lineage
 

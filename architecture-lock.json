@@ -14,7 +14,8 @@
       "jolt_spec.lean",
       "cavity_core.lean",
       "pbit_merkle_spec.lean",
-      "kinetic_school.lean"
+      "kinetic_school.lean",
+      "pbit_window.lean"
     ],
     "required_theorems": [
       "capped_impl_violates_full_domain",
@@ -40,7 +41,11 @@
       "dynamic_pod_constant_slab",
       "shannon_law_plus_surprise_exact",
       "predictable_trajectory_zero_surprise",
-      "pod_preserves_confinement"
+      "pod_preserves_confinement",
+      "window_progress",
+      "window_addresses",
+      "window_order",
+      "window_rewind"
     ],
     "allowed_axioms": [
       "propext",

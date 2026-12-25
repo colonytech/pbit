@@ -4,7 +4,7 @@ NVCC     ?= nvcc
 CFLAGS   := -O3 -std=c11 -Wall -Wextra -Werror -ffp-contract=off
 WFLAGS   := --target=wasm32 -O3 -msimd128 -mbulk-memory -fno-builtin -nostdlib -ffp-contract=off -Wall -Wextra -Werror
 
-.PHONY: all native wasm cuda test bench adversarial clean
+.PHONY: all native wasm cuda test bench adversarial stream clean
 
 all: native wasm
 
@@ -26,7 +26,7 @@ bin/pbit_gpu_sm86: cuda/pbit_gpu_sm86.cu
 	@mkdir -p bin
 	$(NVCC) -ccbin clang-14 -arch=sm_86 -O3 --fmad=false -Xcompiler "-Wall -Wextra -Werror" cuda/pbit_gpu_sm86.cu -o bin/pbit_gpu_sm86.tmp && mv -f bin/pbit_gpu_sm86.tmp bin/pbit_gpu_sm86
 
-test: native wasm adversarial
+test: native wasm adversarial stream
 	@echo "=== Checking -O0 == -O3 == WASM bit-exact parity ==="
 	@set -eu; d=$$(mktemp -d); trap 'rm -f "$$d/o0"; rmdir "$$d"' EXIT; \
 	 $(CC) $(filter-out -O3,$(CFLAGS)) -O0 -DPBIT_NATIVE_MAIN src/pbit_core.c -o "$$d/o0"; \
@@ -45,6 +45,13 @@ adversarial: src/pbit_core.c src/pbit_softmath_kv.h tests/test_pbit_adversarial.
 	 for f in tests/test_pbit_adversarial.c tests/test_pbit_softmath_kv.c; do \
 	   $(CC) $(CFLAGS) -fsanitize=undefined -fno-sanitize-recover=all "$$f" -o "$$d/check"; \
 	   "$$d/check"; \
+	 done
+
+stream: src/pbit_core.c src/pbit_core.h src/pbit_window.h tests/pbit_stream.c
+	@set -eu; d=$$(mktemp -d); trap 'rm -f "$$d/stream"; rmdir "$$d"' EXIT; \
+	 for opt in -O0 -O3; do \
+	   $(CC) $(filter-out -O3,$(CFLAGS)) "$$opt" -fsanitize=undefined -fno-sanitize-recover=all tests/pbit_stream.c src/pbit_core.c -o "$$d/stream"; \
+	   "$$d/stream"; \
 	 done
 
 bench: native wasm
