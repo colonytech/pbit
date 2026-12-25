@@ -1,0 +1,6 @@
+{"glean": "0.8.0", "world": "phi_ladder", "closed": true, "bytes": "sizeof(uint64_t) * (1) + sizeof(uint64_t) * (1) + sizeof(uint64_t) * (1) + sizeof(uint64_t) * (92)",
+ "registers": [{"name": "f0", "type": "uint64_t", "from": 0, "numbers": 18446744073709551616, "laid": ["1"]}, {"name": "f1", "type": "uint64_t", "from": 0, "numbers": 18446744073709551616, "laid": ["1"]}, {"name": "acc", "type": "uint64_t", "from": 0, "numbers": 18446744073709551616, "laid": ["1"]}, {"name": "out", "type": "uint64_t", "from": 0, "numbers": 18446744073709551616, "laid": ["92"]}, {"name": "t", "type": "uint64_t", "from": 0, "numbers": 18446744073709551616, "laid": []}],
+ "lent": ["t"],
+ "fns": [],
+ "laws": [{"name": "fib_step", "given": "phi_ladder *w", "rungs": 0, "borrows": 0, "strung": 0, "asks": []}, {"name": "fill_fib_table", "given": "phi_ladder *w", "rungs": 0, "borrows": 1, "strung": 1, "asks": []}],
+ "foreign": []}

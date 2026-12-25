@@ -54,7 +54,7 @@ stream: src/pbit_core.c src/pbit_core.h src/pbit_window.h tests/pbit_stream.c
 	   "$$d/stream"; \
 	 done
 
-laws: laws/hilbert48.c laws/hilbert48.inc src/pbit_core.c src/pbit_core.h
+laws: laws/hilbert48.c laws/hilbert48.inc laws/phi_fib.c laws/phi_fib.inc src/pbit_core.c src/pbit_core.h
 	@set -eu; d=$$(mktemp -d); trap 'rm -rf "$$d"' EXIT; \
 	 $(CC) $(filter-out -O3,$(CFLAGS)) -O3 -Ilaws laws/hilbert48.c -o "$$d/o3" -lm; \
 	 $(CC) $(filter-out -O3,$(CFLAGS)) -O0 -Ilaws laws/hilbert48.c -o "$$d/o0" -lm; \
@@ -62,7 +62,14 @@ laws: laws/hilbert48.c laws/hilbert48.inc src/pbit_core.c src/pbit_core.h
 	 O3=$$("$$d/o3"); O0=$$("$$d/o0"); TR=$$("$$d/true" 2>"$$d/w.txt"); \
 	 test "$$O3" = "$$O0" && test "$$O3" = "$$TR"; \
 	 grep -Eq '^[0-9]+ numbers were asked for and 0 of them were wrong$$' "$$d/w.txt"; \
-	 echo "$$O3"
+	 echo "$$O3"; \
+	 $(CC) $(filter-out -O3,$(CFLAGS)) -O3 -Ilaws laws/phi_fib.c -o "$$d/p3"; \
+	 $(CC) $(filter-out -O3,$(CFLAGS)) -O0 -Ilaws laws/phi_fib.c -o "$$d/p0"; \
+	 $(CC) $(filter-out -O3,$(CFLAGS)) -O2 -DGLEAN_TRUE -Ilaws laws/phi_fib.c -o "$$d/pt"; \
+	 P3=$$("$$d/p3"); P0=$$("$$d/p0"); PT=$$("$$d/pt" 2>"$$d/pw.txt"); \
+	 test "$$P3" = "$$P0" && test "$$P3" = "$$PT"; \
+	 grep -Eq '^[0-9]+ numbers were asked for and 0 of them were wrong$$' "$$d/pw.txt"; \
+	 echo "$$P3"
 
 bench: native wasm
 	@./bin/pbit bench --pbits 1000 --ops 500000
