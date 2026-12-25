@@ -5,7 +5,7 @@
 </picture>
 
 # one fixed bank for petabit softerspace and reversible programs
-- https://git.colony.technology/pbit : we address petabits in softerspace and carry reversible programs of any finite length by reading, rewinding and reusing one fixed bank (🜘lmtlssss🜐, colony.technology)
+- https://git.colony.technology/pbit : addresses petabits in softerspace and carries reversible programs of any finite length by reading, rewinding and reusing one fixed bank (🜘lmtlssss🜐, colony.technology)
 - [ternary braiding of ordered dimensions](https://research.aquariuslab.org/) : deterministic chosen-wire phase-sign recovery across indistinguishable computational-basis distributions and identical proper-subsystem reduced density matrices, intact register return
 - [distinguish proof](https://github.com/lmtlssss/math/blob/main/mathematics/discrete-mathematics/ternary-braiding-of-ordered-dimensions/lean/Distinguish.lean) : marginal equality, deterministic readout and repeated carrier selection
 - [reversal proof](https://github.com/lmtlssss/math/blob/main/mathematics/discrete-mathematics/ternary-braiding-of-ordered-dimensions/lean/Reversal.lean) : two-sided gate reversal restoring the quantum preparation for subsequent wire choices
