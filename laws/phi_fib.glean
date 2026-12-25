@@ -1,7 +1,4 @@
-import glean.speak
-open glean
-
-/-! closed-world reversible phi-fibonacci step & modular-rungs accumulator in glean 0.8.0.
+/-! closed-world reversible phi-fibonacci step & modular-rungs accumulator in glean.
     realizes Unifier.fibonacciStepEquiv (a, b) -> (b, a + b) and strung modular-product
     braiding on lent wires with foreign: [] and zero runtime checks asked. -/
 
@@ -33,4 +30,20 @@ law fill_fib_table() of phi_ladder {
   }
 }
 
-def main : IO Unit := speak "" phi_ladder [fib_step.c, fill_fib_table.c]
+/-- the ladder stands on (1, 1) -/
+law stands() of phi_ladder {
+  f0[0] += 1
+  f1[0] += 1
+}
+
+/-- nothing is written while rung 2, rung 12 and rung 91 are what they are -/
+law rungs() of phi_ladder {
+  acc[0] ^= (out[0] ^ 1) | (out[10] ^ 144) | (out[89] ^ 4660046610375530309)
+}
+
+journey laddered {
+  stands()
+  round { fib_step() back fib_step() }
+  fill_fib_table()
+  round { rungs() }
+}

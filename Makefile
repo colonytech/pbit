@@ -54,22 +54,28 @@ stream: src/pbit_core.c src/pbit_core.h src/pbit_window.h tests/pbit_stream.c
 	   "$$d/stream"; \
 	 done
 
-laws: laws/hilbert48.c laws/hilbert48.inc laws/phi_fib.c laws/phi_fib.inc src/pbit_core.c src/pbit_core.h
+# the laws are glean files. glean checks each, walks its journey out and back on one page and one bank, and holds that walk to
+# the c it prints on three builds. then the bank is held to the law: tests/law_hilbert48.c on the c glean prints, three ways.
+GLEAN_AT := .build/glean/.build/toolchain/bin/glean
+GLEAN    ?= $(or $(shell command -v glean 2>/dev/null),$(GLEAN_AT))
+GLEAN_COMMIT := $(shell awk '/"stack"/{s=1} s && /"commit"/{gsub(/[^0-9a-f]/,"",$$2); print $$2; exit}' architecture-lock.json)
+$(GLEAN_AT):
+	@mkdir -p .build
+	@test -d .build/glean || git clone -q https://git.colony.technology/glean .build/glean
+	@git -C .build/glean fetch -q && git -C .build/glean checkout -q $(GLEAN_COMMIT)
+	@$(MAKE) -s -C .build/glean build
+
+laws: src/pbit_core.c src/pbit_core.h tests/law_hilbert48.c laws/hilbert48.glean laws/phi_fib.glean | $(if $(filter $(GLEAN_AT),$(GLEAN)),$(GLEAN_AT))
+	@"$(GLEAN)" --laws laws
 	@set -eu; d=$$(mktemp -d); trap 'rm -rf "$$d"' EXIT; \
-	 $(CC) $(filter-out -O3,$(CFLAGS)) -O3 -Ilaws laws/hilbert48.c -o "$$d/o3" -lm; \
-	 $(CC) $(filter-out -O3,$(CFLAGS)) -O0 -Ilaws laws/hilbert48.c -o "$$d/o0" -lm; \
-	 $(CC) $(filter-out -O3,$(CFLAGS)) -O2 -DGLEAN_TRUE -Ilaws laws/hilbert48.c -o "$$d/true" -lm; \
+	 "$(GLEAN)" --law laws/hilbert48.glean > "$$d/hilbert48.inc"; \
+	 $(CC) $(filter-out -O3,$(CFLAGS)) -Wno-unused-function -O3 -I"$$d" tests/law_hilbert48.c -o "$$d/o3" -lm; \
+	 $(CC) $(filter-out -O3,$(CFLAGS)) -Wno-unused-function -O0 -I"$$d" tests/law_hilbert48.c -o "$$d/o0" -lm; \
+	 $(CC) $(filter-out -O3,$(CFLAGS)) -Wno-unused-function -O2 -DGLEAN_TRUE -I"$$d" tests/law_hilbert48.c -o "$$d/true" -lm; \
 	 O3=$$("$$d/o3"); O0=$$("$$d/o0"); TR=$$("$$d/true" 2>"$$d/w.txt"); \
 	 test "$$O3" = "$$O0" && test "$$O3" = "$$TR"; \
 	 grep -Eq '^[0-9]+ numbers were asked for and 0 of them were wrong$$' "$$d/w.txt"; \
-	 echo "$$O3"; \
-	 $(CC) $(filter-out -O3,$(CFLAGS)) -O3 -Ilaws laws/phi_fib.c -o "$$d/p3"; \
-	 $(CC) $(filter-out -O3,$(CFLAGS)) -O0 -Ilaws laws/phi_fib.c -o "$$d/p0"; \
-	 $(CC) $(filter-out -O3,$(CFLAGS)) -O2 -DGLEAN_TRUE -Ilaws laws/phi_fib.c -o "$$d/pt"; \
-	 P3=$$("$$d/p3"); P0=$$("$$d/p0"); PT=$$("$$d/pt" 2>"$$d/pw.txt"); \
-	 test "$$P3" = "$$P0" && test "$$P3" = "$$PT"; \
-	 grep -Eq '^[0-9]+ numbers were asked for and 0 of them were wrong$$' "$$d/pw.txt"; \
-	 echo "$$P3"
+	 echo "the bank held to the law: $$O3"
 
 bench: native wasm
 	@./bin/pbit bench --pbits 1000 --ops 500000

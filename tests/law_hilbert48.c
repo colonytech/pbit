@@ -2,6 +2,8 @@
 #include <stdio.h>
 #include <string.h>
 
+/* the bank held to the law. hilbert48.inc is what glean prints for laws/hilbert48.glean (make laws): the law out and its way back.
+   4,096 places and carriers go through the law and through the bank's own functions, and the two agree on every one. */
 #include "hilbert48.inc"
 #include "../src/pbit_core.c"
 
